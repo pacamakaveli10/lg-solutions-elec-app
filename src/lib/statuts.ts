@@ -24,3 +24,9 @@ export const LIBELLES_STATUT_PROJET: Record<string, string> = {
   TERMINE: "Terminé",
   ANNULE: "Annulé",
 };
+
+export const LIBELLES_MOYEN_RELANCE: Record<string, string> = {
+  TELEPHONE: "Téléphone",
+  EMAIL: "E-mail",
+  COURRIER: "Courrier",
+};

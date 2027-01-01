@@ -15,18 +15,20 @@ import {
   supprimerFacture,
   supprimerAcompte,
   supprimerAvoir,
+  supprimerPaiement,
 } from "@/lib/actions";
 import BoutonSupprimer from "@/app/bouton-supprimer";
 import FormulaireAcompte from "@/app/formulaire-acompte";
 import FormulaireAvoir from "@/app/formulaire-avoir";
+import FormulairePaiement from "@/app/formulaire-paiement";
 import TableauLignes from "@/app/tableau-lignes";
 
 export const dynamic = "force-dynamic";
 
+// Statuts modifiables à la main : payée, partiellement payée et en
+// retard sont calculés automatiquement depuis le solde.
 const ACTIONS_STATUT: { statut: string; libelle: string }[] = [
   { statut: "ENVOYEE", libelle: "Marquer envoyée" },
-  { statut: "PAYEE", libelle: "Marquer payée" },
-  { statut: "EN RETARD", libelle: "Marquer en retard" },
   { statut: "ANNULEE", libelle: "Marquer annulée" },
 ];
 
@@ -336,23 +338,32 @@ export default async function FactureDetail({
             {facture.paiements.map((p) => (
               <li
                 key={p.id}
-                className="flex flex-wrap justify-between gap-2 border-b border-slate-100 pb-2"
+                className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2"
               >
                 <span className="text-slate-700">
                   {formatDate(p.datePaiement)}
                   {p.methode ? ` — mode de paiement : ${p.methode}` : ""}
                   {p.reference ? ` (${p.reference})` : ""}
                 </span>
-                <span className="font-semibold text-marine-700">
-                  {formatEuros(p.montant)}
+                <span className="flex items-center gap-3">
+                  <span className="font-semibold text-marine-700">
+                    {formatEuros(p.montant)}
+                  </span>
+                  <form action={supprimerPaiement}>
+                    <input type="hidden" name="id" value={p.id} />
+                    <button
+                      type="submit"
+                      className="text-xs font-medium text-red-700 underline hover:text-red-900"
+                    >
+                      Supprimer
+                    </button>
+                  </form>
                 </span>
               </li>
             ))}
           </ul>
         )}
-        <p className="mt-2 text-xs text-slate-500">
-          Le suivi des paiements et les relances arrivent en phase 2.
-        </p>
+        <FormulairePaiement factureId={facture.id} plafond={resteAPayer} />
       </section>
 
       <section className="mt-6">

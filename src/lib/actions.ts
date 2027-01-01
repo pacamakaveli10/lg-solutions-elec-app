@@ -693,15 +693,18 @@ export async function enregistrerAcompte(
         };
       }
     }
-    await prisma.acompte.create({
-      data: {
-        devisId: aDevis ? devisId : null,
-        factureId: aFacture ? factureId : null,
-        montant: decimal2(montant),
-        dateVersement,
-        methode,
-        reference,
-      },
+    await prisma.$transaction(async (tx) => {
+      await tx.acompte.create({
+        data: {
+          devisId: aDevis ? devisId : null,
+          factureId: aFacture ? factureId : null,
+          montant: decimal2(montant),
+          dateVersement,
+          methode,
+          reference,
+        },
+      });
+      if (aFacture) await recalculerStatutFacture(factureId, tx);
     });
   } catch {
     return { erreur: "Impossible d'enregistrer cet acompte. Réessayez." };
@@ -720,6 +723,11 @@ export async function supprimerAcompte(formData: FormData): Promise<void> {
   const acompte = await prisma.acompte.findUnique({ where: { id } });
   if (!acompte) return;
   await prisma.acompte.delete({ where: { id } }).catch(() => undefined);
+  if (acompte.factureId) {
+    await recalculerStatutFacture(acompte.factureId, prisma).catch(
+      () => undefined,
+    );
+  }
   if (acompte.devisId) {
     revalidatePath(`/devis/${acompte.devisId}`);
     redirect(`/devis/${acompte.devisId}`);
@@ -912,8 +920,8 @@ export async function creerSituation(
 
 // ---------------- Avoirs ----------------
 
-// Un avoir réduit le montant dû de la facture. Le recalcul du statut
-// de la facture après un avoir sera fait en deuxième vague (§5).
+// Un avoir réduit le montant dû de la facture ; le statut de la
+// facture est recalculé après chaque avoir (voir §5).
 export async function creerAvoir(
   _etat: EtatFormulaire,
   formData: FormData,
@@ -958,6 +966,7 @@ export async function creerAvoir(
         where: { id: cree.id },
         data: { numero: numeroAnnuel("AVO", cree.id) },
       });
+      await recalculerStatutFacture(factureId, tx);
     });
     revalidatePath(`/factures/${factureId}`);
     redirect(`/factures/${factureId}`);
@@ -972,8 +981,141 @@ export async function supprimerAvoir(formData: FormData): Promise<void> {
   const avoir = await prisma.avoir.findUnique({ where: { id } });
   if (!avoir) return;
   await prisma.avoir.delete({ where: { id } }).catch(() => undefined);
+  await recalculerStatutFacture(avoir.factureId, prisma).catch(
+    () => undefined,
+  );
   revalidatePath(`/factures/${avoir.factureId}`);
   redirect(`/factures/${avoir.factureId}`);
+}
+
+// ---------------- Statut automatique des factures ----------------
+
+// Recalcule le statut d'une facture depuis son solde :
+// reste = total TTC − paiements − avoirs − acomptes (facture).
+// ANNULEE ne change jamais ; reste ≤ 0 → PAYEE ; un paiement ou un
+// acompte versé → PARTIELLEMENT_PAYEE ; sinon échéance dépassée →
+// EN_RETARD ; sinon ENVOYEE (ou BROUILLON si jamais envoyée).
+// À appeler après chaque paiement, acompte, avoir ou suppression.
+export async function recalculerStatutFacture(
+  factureId: number,
+  tx: Prisma.TransactionClient,
+): Promise<void> {
+  const facture = await tx.facture.findUnique({
+    where: { id: factureId },
+    include: {
+      paiements: { select: { montant: true } },
+      avoirs: { select: { montant: true } },
+      acomptes: { select: { montant: true } },
+    },
+  });
+  if (!facture || facture.statut === "ANNULEE") return;
+  const reste = resteAPayerFacture(facture);
+  const verse = arrondir2(
+    facture.paiements.reduce((somme, p) => somme + Number(p.montant), 0) +
+      facture.acomptes.reduce((somme, a) => somme + Number(a.montant), 0),
+  );
+  let statut: string;
+  if (reste <= 0) {
+    statut = "PAYEE";
+  } else if (verse > 0) {
+    statut = "PARTIELLEMENT_PAYEE";
+  } else if (
+    facture.dateEcheance &&
+    new Date(facture.dateEcheance) < debutDuJour()
+  ) {
+    statut = "EN_RETARD";
+  } else if (facture.statut === "BROUILLON") {
+    statut = "BROUILLON";
+  } else {
+    statut = "ENVOYEE";
+  }
+  if (statut !== facture.statut) {
+    await tx.facture.update({
+      where: { id: factureId },
+      data: { statut: statut as never },
+    });
+  }
+}
+
+function debutDuJour(): Date {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+// ---------------- Paiements ----------------
+
+const MODES_PAIEMENT = ["virement", "espèces", "carte", "chèque", "autre"];
+
+// Un paiement réduit le reste à payer de la facture ; le statut est
+// recalculé automatiquement (PAYEE, PARTIELLEMENT_PAYEE…).
+export async function enregistrerPaiement(
+  _etat: EtatFormulaire,
+  formData: FormData,
+): Promise<EtatFormulaire> {
+  const factureId = Number(texte(formData, "factureId"));
+  const montant = nombre(formData, "montant");
+  if (!Number.isInteger(factureId) || factureId <= 0) {
+    return { erreur: "Facture invalide." };
+  }
+  if (montant === null || montant <= 0) {
+    return { erreur: "Le montant doit être supérieur à 0." };
+  }
+  const methode = texte(formData, "methode") || null;
+  if (methode && !MODES_PAIEMENT.includes(methode)) {
+    return { erreur: "Mode de paiement invalide." };
+  }
+  const datePaiement =
+    dateFormulaire(formData, "datePaiement") ?? new Date();
+  const reference = texte(formData, "reference") || null;
+  try {
+    const facture = await prisma.facture.findUnique({
+      where: { id: factureId },
+      include: {
+        paiements: { select: { montant: true } },
+        avoirs: { select: { montant: true } },
+        acomptes: { select: { montant: true } },
+      },
+    });
+    if (!facture) return { erreur: "Facture introuvable." };
+    const resteDu = resteAPayerFacture(facture);
+    if (arrondir2(montant) > resteDu) {
+      return {
+        erreur: `Le montant ne peut pas dépasser le reste dû (${formatMontantPlafond(resteDu)}).`,
+      };
+    }
+    await prisma.$transaction(async (tx) => {
+      await tx.paiement.create({
+        data: {
+          factureId,
+          montant: decimal2(montant),
+          datePaiement,
+          methode,
+          reference,
+        },
+      });
+      await recalculerStatutFacture(factureId, tx);
+    });
+  } catch {
+    return { erreur: "Impossible d'enregistrer ce paiement. Réessayez." };
+  }
+  revalidatePath(`/factures/${factureId}`);
+  redirect(`/factures/${factureId}`);
+}
+
+export async function supprimerPaiement(formData: FormData): Promise<void> {
+  const id = Number(texte(formData, "id"));
+  if (!Number.isInteger(id) || id <= 0) return;
+  const paiement = await prisma.paiement.findUnique({ where: { id } });
+  if (!paiement) return;
+  await prisma
+    .$transaction(async (tx) => {
+      await tx.paiement.delete({ where: { id } });
+      await recalculerStatutFacture(paiement.factureId, tx);
+    })
+    .catch(() => undefined);
+  revalidatePath(`/factures/${paiement.factureId}`);
+  redirect(`/factures/${paiement.factureId}`);
 }
 
 // ---------------- Factures ----------------
@@ -1053,7 +1195,10 @@ export async function creerFacture(
   }
 }
 
-const STATUTS_FACTURE = ["BROUILLON", "ENVOYEE", "PAYEE", "EN RETARD", "ANNULEE"];
+// Statuts modifiables à la main : envoyée / annulée. Les statuts
+// PAYEE, PARTIELLEMENT_PAYEE et EN_RETARD sont calculés
+// automatiquement depuis le solde (recalculerStatutFacture).
+const STATUTS_FACTURE = ["ENVOYEE", "ANNULEE"];
 
 export async function modifierStatutFacture(
   formData: FormData,

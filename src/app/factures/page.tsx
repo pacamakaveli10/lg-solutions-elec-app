@@ -1,15 +1,40 @@
 import Link from "next/link";
+import type { StatutFacture } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatEuros, formatDate } from "@/lib/format";
 import { LIBELLES_STATUT_FACTURE } from "@/lib/statuts";
 
 export const dynamic = "force-dynamic";
 
-export default async function Factures() {
-  const factures = await prisma.facture.findMany({
-    orderBy: { createdAt: "desc" },
-    include: { client: true },
-  });
+const STATUTS_FILTRE = Object.keys(
+  LIBELLES_STATUT_FACTURE,
+) as StatutFacture[];
+
+export default async function Factures({
+  searchParams,
+}: {
+  searchParams: { statut?: string };
+}) {
+  const statutFiltre = STATUTS_FILTRE.includes(
+    searchParams.statut as StatutFacture,
+  )
+    ? (searchParams.statut as StatutFacture)
+    : null;
+  const [factures, compteurs] = await Promise.all([
+    prisma.facture.findMany({
+      where: statutFiltre ? { statut: statutFiltre } : undefined,
+      orderBy: { createdAt: "desc" },
+      include: { client: true },
+    }),
+    prisma.facture.groupBy({
+      by: ["statut"],
+      _count: { _all: true },
+    }),
+  ]);
+  const parStatut = new Map(
+    compteurs.map((g) => [g.statut, g._count._all]),
+  );
+  const total = [...parStatut.values()].reduce((somme, n) => somme + n, 0);
 
   return (
     <div>
@@ -23,6 +48,32 @@ export default async function Factures() {
         >
           + Nouvelle facture
         </Link>
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-2 text-sm">
+        <Link
+          href="/factures"
+          className={`rounded-full border px-3 py-1 font-medium ${
+            statutFiltre === null
+              ? "border-marine-700 bg-marine-700 text-white"
+              : "border-slate-300 bg-white text-marine-700 hover:border-soleil"
+          }`}
+        >
+          Toutes ({total})
+        </Link>
+        {STATUTS_FILTRE.map((statut) => (
+          <Link
+            key={statut}
+            href={`/factures?statut=${statut}`}
+            className={`rounded-full border px-3 py-1 font-medium ${
+              statutFiltre === statut
+                ? "border-marine-700 bg-marine-700 text-white"
+                : "border-slate-300 bg-white text-marine-700 hover:border-soleil"
+            }`}
+          >
+            {LIBELLES_STATUT_FACTURE[statut]} ({parStatut.get(statut) ?? 0})
+          </Link>
+        ))}
       </div>
 
       {factures.length === 0 ? (
