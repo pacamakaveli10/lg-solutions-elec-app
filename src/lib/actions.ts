@@ -348,6 +348,105 @@ export async function creerDevis(
   }
 }
 
+export async function modifierDevis(
+  _etat: EtatFormulaire,
+  formData: FormData,
+): Promise<EtatFormulaire> {
+  const id = Number(texte(formData, "id"));
+  const clientId = Number(texte(formData, "clientId"));
+  const projetId = Number(texte(formData, "projetId"));
+  const tauxTva = Number(texte(formData, "tauxTva"));
+  const finaliser = texte(formData, "finalisation") === "finaliser";
+  if (!Number.isInteger(id) || id <= 0) {
+    return { erreur: "Devis invalide." };
+  }
+  if (!Number.isInteger(clientId) || clientId <= 0) {
+    return { erreur: "Choisissez un client." };
+  }
+  if (tauxTva !== 6 && tauxTva !== 21) {
+    return { erreur: "Taux de TVA invalide (6 ou 21 %)." };
+  }
+  const lignes = lignesDuFormulaire(formData);
+  if (lignes === null) {
+    return { erreur: "Les lignes du devis sont illisibles. Réessayez." };
+  }
+  const erreurLignes = validerLignes(lignes);
+  if (erreurLignes) return { erreur: erreurLignes };
+  // Totaux calculés automatiquement à partir des lignes (jamais saisis).
+  const totaux = calculerTotaux(lignes);
+  const dateEmission = dateFormulaire(formData, "dateEmission") ?? dateDuJour();
+  // Validité par défaut : 7 jours (comme Costructor).
+  const dateValidite =
+    dateFormulaire(formData, "dateValidite") ??
+    new Date(dateEmission.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const dureeEstimee = nombre(formData, "dureeEstimee");
+  const dureeUnite = texte(formData, "dureeUnite");
+  const acompte = nombre(formData, "acompte");
+  if (dureeEstimee !== null && dureeEstimee <= 0) {
+    return { erreur: "La durée estimée doit être supérieure à 0." };
+  }
+  if (acompte !== null && acompte < 0) {
+    return { erreur: "L'acompte ne peut pas être négatif." };
+  }
+  if (acompte !== null && acompte > totaux.totalTtc) {
+    return { erreur: "L'acompte ne peut pas dépasser le total TTC." };
+  }
+  const existant = await prisma.devis.findUnique({
+    where: { id },
+    select: { statut: true },
+  });
+  if (!existant) return { erreur: "Devis introuvable." };
+  // Finaliser ne change le statut que pour un devis brouillon
+  // (brouillon → envoyé) ; sinon le statut actuel est conservé.
+  const statut =
+    finaliser && existant.statut === "BROUILLON" ? "ENVOYE" : existant.statut;
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.devis.update({
+        where: { id },
+        data: {
+          clientId,
+          projetId:
+            Number.isInteger(projetId) && projetId > 0 ? projetId : null,
+          statut,
+          tauxTva,
+          totalHt: decimal2(totaux.totalHt),
+          totalTva: decimal2(totaux.totalTva),
+          totalTtc: decimal2(totaux.totalTtc),
+          adresseTravaux: texte(formData, "adresseTravaux") || null,
+          intituleChantier: texte(formData, "intituleChantier") || null,
+          dateEmission,
+          dateValidite,
+          visitePrealable: texte(formData, "visitePrealable") === "oui",
+          debutTravaux: dateFormulaire(formData, "debutTravaux"),
+          dureeEstimee,
+          dureeUnite: ["HEURES", "JOURS", "SEMAINES", "MOIS"].includes(dureeUnite)
+            ? dureeUnite
+            : null,
+          acompte: acompte === null ? null : decimal2(acompte),
+          nomInterne: texte(formData, "nomInterne") || null,
+          notesBasPage: texte(formData, "notesBasPage") || null,
+          signatureElectronique:
+            texte(formData, "signatureElectronique") === "oui",
+          // Les lignes existantes sont remplacées par les lignes modifiées.
+          lignes: {
+            deleteMany: {},
+            create: lignes.map((ligne, i) => donneesLigne(ligne, i)),
+          },
+        },
+      });
+    });
+  } catch {
+    return {
+      erreur:
+        "Impossible d'enregistrer ce devis. Vérifiez le client et le projet choisis.",
+    };
+  }
+  revalidatePath("/devis");
+  revalidatePath(`/devis/${id}`);
+  redirect(`/devis/${id}`);
+}
+
 const STATUTS_DEVIS = [
   "BROUILLON",
   "ENVOYE",

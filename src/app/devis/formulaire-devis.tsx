@@ -1,8 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useFormState } from "react-dom";
-import { creerDevis, type EtatFormulaire } from "@/lib/actions";
+import {
+  creerDevis,
+  modifierDevis,
+  type EtatFormulaire,
+} from "@/lib/actions";
+import { calculerTotaux, type LigneSaisie } from "@/lib/lignes";
+import { LIBELLES_STATUT_DEVIS } from "@/lib/statuts";
+import { formatEuros } from "@/lib/format";
 import EditeurLignes, { type ProduitChoix } from "./editeur-lignes";
 
 export type ClientChoix = {
@@ -15,6 +22,33 @@ export type ProjetChoix = {
   id: number;
   titre: string;
 };
+
+/** Devis existant à modifier (dates au format yyyy-mm-dd). */
+export type DevisExistant = {
+  id: number;
+  numero: string;
+  statut: string;
+  clientId: number;
+  projetId: number | null;
+  tauxTva: number;
+  adresseTravaux: string | null;
+  intituleChantier: string | null;
+  dateEmission: string;
+  dateValidite: string | null;
+  visitePrealable: boolean;
+  debutTravaux: string | null;
+  dureeEstimee: number | null;
+  dureeUnite: string | null;
+  acompte: number | null;
+  nomInterne: string | null;
+  notesBasPage: string | null;
+  signatureElectronique: boolean;
+  totalTtc: number;
+  lignes: LigneSaisie[];
+};
+
+/** Statuts pour lesquels le client a déjà reçu le devis. */
+const STATUTS_DEJA_ENVOYES = ["ENVOYE", "ACCEPTE", "A_FACTURER", "FACTURE"];
 
 function dateISO(plusJours = 0): string {
   const d = new Date();
@@ -30,22 +64,74 @@ export default function FormulaireDevis({
   clients,
   projets,
   produits,
+  devis,
 }: {
   clients: ClientChoix[];
   projets: ProjetChoix[];
   produits: ProduitChoix[];
+  /** Présent en modification, absent en création. */
+  devis?: DevisExistant;
 }) {
+  const modification = devis !== undefined;
   const [etat, formAction] = useFormState<EtatFormulaire, FormData>(
-    creerDevis,
+    modification ? modifierDevis : creerDevis,
     {},
   );
-  const [tauxTva, setTauxTva] = useState(21);
-  const [avecAcompte, setAvecAcompte] = useState(false);
-  const [acompte, setAcompte] = useState(0);
-  const [debutTravaux, setDebutTravaux] = useState("");
+  const [tauxTva, setTauxTva] = useState(devis?.tauxTva ?? 21);
+  const [avecAcompte, setAvecAcompte] = useState(
+    (devis?.acompte ?? null) !== null,
+  );
+  const [acompte, setAcompte] = useState(devis?.acompte ?? 0);
+  const [debutTravaux, setDebutTravaux] = useState(devis?.debutTravaux ?? "");
+
+  // Confirmation avant d'enregistrer une modification : le formulaire
+  // n'est envoyé au serveur qu'après confirmation. La création d'un
+  // nouveau devis n'a pas besoin de cette confirmation.
+  const formRef = useRef<HTMLFormElement>(null);
+  const confirmeRef = useRef(false);
+  const submitterRef = useRef<HTMLButtonElement | null>(null);
+  const [confirmation, setConfirmation] = useState<{
+    totalTtc: number;
+  } | null>(null);
+
+  function gererSoumission(e: FormEvent<HTMLFormElement>) {
+    if (!modification) return;
+    if (confirmeRef.current) {
+      // Confirmation déjà donnée : on laisse le formulaire partir et on
+      // consomme le drapeau pour que le prochain envoi redemande.
+      confirmeRef.current = false;
+      return;
+    }
+    // Nouveau total TTC recalculé depuis les lignes, affiché dans la
+    // confirmation. Si les lignes sont illisibles, on laisse le
+    // formulaire partir : le serveur répondra avec son erreur.
+    let lignes: LigneSaisie[];
+    try {
+      const parsed: unknown = JSON.parse(
+        String(new FormData(e.currentTarget).get("lignes") ?? "[]"),
+      );
+      if (!Array.isArray(parsed)) return;
+      lignes = parsed as LigneSaisie[];
+    } catch {
+      return;
+    }
+    e.preventDefault();
+    submitterRef.current =
+      (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    setConfirmation({ totalTtc: calculerTotaux(lignes).totalTtc });
+  }
+
+  function confirmerModification() {
+    confirmeRef.current = true;
+    setConfirmation(null);
+    formRef.current?.requestSubmit(submitterRef.current ?? undefined);
+  }
 
   return (
-    <form action={formAction} className="space-y-6">
+    <form ref={formRef} action={formAction} onSubmit={gererSoumission} className="space-y-6">
+      {modification && devis && (
+        <input type="hidden" name="id" value={devis.id} />
+      )}
       {/* En-tête façon Costructor */}
       <section>
         <h2 className="text-base font-semibold text-marine-700">En-tête</h2>
@@ -55,7 +141,7 @@ export default function FormulaireDevis({
             <select
               name="clientId"
               required
-              defaultValue=""
+              defaultValue={devis?.clientId ?? ""}
               className={champ}
             >
               <option value="" disabled>
@@ -71,7 +157,11 @@ export default function FormulaireDevis({
           </label>
           <label className="block">
             <span className={etiquette}>Associer à un chantier (projet)</span>
-            <select name="projetId" defaultValue="" className={champ}>
+            <select
+              name="projetId"
+              defaultValue={devis?.projetId ?? ""}
+              className={champ}
+            >
               <option value="">Aucun projet</option>
               {projets.map((projet) => (
                 <option key={projet.id} value={projet.id}>
@@ -86,6 +176,7 @@ export default function FormulaireDevis({
               type="text"
               name="adresseTravaux"
               placeholder="Adresse du chantier"
+              defaultValue={devis?.adresseTravaux ?? ""}
               className={champ}
             />
           </label>
@@ -95,6 +186,7 @@ export default function FormulaireDevis({
               type="text"
               name="intituleChantier"
               placeholder="Ex. Rénovation tableau électrique"
+              defaultValue={devis?.intituleChantier ?? ""}
               className={champ}
             />
           </label>
@@ -103,7 +195,7 @@ export default function FormulaireDevis({
             <input
               type="date"
               name="dateEmission"
-              defaultValue={dateISO(0)}
+              defaultValue={devis?.dateEmission ?? dateISO(0)}
               className={champ}
             />
           </label>
@@ -114,7 +206,7 @@ export default function FormulaireDevis({
             <input
               type="date"
               name="dateValidite"
-              defaultValue={dateISO(7)}
+              defaultValue={devis?.dateValidite ?? dateISO(7)}
               className={champ}
             />
           </label>
@@ -124,6 +216,7 @@ export default function FormulaireDevis({
               type="text"
               name="nomInterne"
               placeholder="Nom visible uniquement en interne"
+              defaultValue={devis?.nomInterne ?? ""}
               className={champ}
             />
           </label>
@@ -147,6 +240,7 @@ export default function FormulaireDevis({
               type="checkbox"
               name="visitePrealable"
               value="oui"
+              defaultChecked={devis?.visitePrealable ?? false}
               className="h-4 w-4"
             />
             <span className={etiquette}>Visite préalable</span>
@@ -171,12 +265,17 @@ export default function FormulaireDevis({
                 step="1"
                 inputMode="numeric"
                 placeholder="Ex. 3"
+                defaultValue={devis?.dureeEstimee ?? ""}
                 className={champ}
               />
             </label>
             <label className="block">
               <span className={etiquette}>Unité</span>
-              <select name="dureeUnite" defaultValue="" className={champ}>
+              <select
+                name="dureeUnite"
+                defaultValue={devis?.dureeUnite ?? ""}
+                className={champ}
+              >
                 <option value="">—</option>
                 <option value="HEURES">Heures</option>
                 <option value="JOURS">Jours</option>
@@ -228,6 +327,7 @@ export default function FormulaireDevis({
             produits={produits}
             tauxTvaDefaut={tauxTva}
             acompte={avecAcompte ? acompte : 0}
+            lignesInitiales={devis?.lignes}
           />
         </div>
       </section>
@@ -240,6 +340,7 @@ export default function FormulaireDevis({
             name="notesBasPage"
             rows={3}
             placeholder="Conditions, mentions légales, précisions…"
+            defaultValue={devis?.notesBasPage ?? ""}
             className={champ}
           />
         </label>
@@ -248,6 +349,7 @@ export default function FormulaireDevis({
             type="checkbox"
             name="signatureElectronique"
             value="oui"
+            defaultChecked={devis?.signatureElectronique ?? false}
             className="h-4 w-4"
           />
           <span className={etiquette}>Activer la signature électronique</span>
@@ -280,21 +382,89 @@ export default function FormulaireDevis({
             value="brouillon"
             className="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-marine-700 hover:border-soleil"
           >
-            Enregistrer en brouillon
+            {modification
+              ? "Enregistrer les modifications"
+              : "Enregistrer en brouillon"}
           </button>
-          <button
-            type="submit"
-            name="finalisation"
-            value="finaliser"
-            className="rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600"
-          >
-            Finaliser le devis
-          </button>
+          {(!modification || devis?.statut === "BROUILLON") && (
+            <button
+              type="submit"
+              name="finalisation"
+              value="finaliser"
+              className="rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600"
+            >
+              Finaliser le devis
+            </button>
+          )}
         </div>
         <p className="text-xs text-slate-500">
-          Finaliser le devis l&apos;enregistre comme envoyé. Les totaux sont
-          calculés automatiquement à partir des lignes.
+          {modification
+            ? "La modification sera confirmée avant l'enregistrement. Finaliser le devis passe un devis brouillon en envoyé ; sinon le statut actuel est conservé. Les totaux sont calculés automatiquement à partir des lignes."
+            : "Finaliser le devis l'enregistre comme envoyé. Les totaux sont calculés automatiquement à partir des lignes."}
         </p>
+
+        {confirmation !== null && devis && (
+          <div
+            role="alertdialog"
+            aria-label="Confirmer la modification du devis"
+            className="rounded-lg border border-amber-300 bg-amber-50 p-4"
+          >
+            <h3 className="font-semibold text-amber-900">
+              Confirmer la modification du devis {devis.numero} ?
+            </h3>
+            <dl className="mt-2 space-y-1 text-sm text-amber-900">
+              <div className="flex justify-between gap-2">
+                <dt>Statut actuel</dt>
+                <dd className="font-medium">
+                  {LIBELLES_STATUT_DEVIS[devis.statut] ?? devis.statut}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt>Total TTC actuel</dt>
+                <dd className="font-medium">
+                  {formatEuros(devis.totalTtc)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt>Nouveau total TTC</dt>
+                <dd className="font-semibold">
+                  {formatEuros(confirmation.totalTtc)}
+                </dd>
+              </div>
+            </dl>
+            {STATUTS_DEJA_ENVOYES.includes(devis.statut) && (
+              <p className="mt-2 text-sm font-medium text-amber-900">
+                Attention : ce devis a déjà été envoyé au client. Vérifiez
+                bien les modifications avant de confirmer.
+              </p>
+            )}
+            {devis.statut === "FACTURE" && (
+              <p className="mt-1 text-sm text-amber-900">
+                La facture déjà créée à partir de ce devis ne sera pas
+                modifiée.
+              </p>
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={confirmerModification}
+                className="rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600"
+              >
+                Confirmer la modification
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmation(null)}
+                className="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-marine-700 hover:border-soleil"
+              >
+                Annuler
+              </button>
+            </div>
+            <p className="mt-2 text-xs text-amber-800">
+              Annuler laisse le devis inchangé.
+            </p>
+          </div>
+        )}
       </section>
     </form>
   );

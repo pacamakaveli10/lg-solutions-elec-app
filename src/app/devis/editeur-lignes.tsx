@@ -65,15 +65,20 @@ export default function EditeurLignes({
   produits,
   tauxTvaDefaut,
   acompte,
+  lignesInitiales,
 }: {
   produits: ProduitChoix[];
   tauxTvaDefaut: number;
   acompte: number;
+  /** Lignes d'un devis existant (modification) ; sinon une ligne vide. */
+  lignesInitiales?: LigneSaisie[];
 }) {
   const idCatalogue = useId();
-  const [lignes, setLignes] = useState<LigneEtat[]>(() => [
-    nouvelleLigne("FOURNITURE", tauxTvaDefaut),
-  ]);
+  const [lignes, setLignes] = useState<LigneEtat[]>(() =>
+    lignesInitiales && lignesInitiales.length > 0
+      ? lignesInitiales.map((ligne) => ({ ...ligne, uid: nouvelUid() }))
+      : [nouvelleLigne("FOURNITURE", tauxTvaDefaut)],
+  );
 
   const totaux = useMemo(() => calculerTotaux(lignes), [lignes]);
   const net = netAPayer(totaux.totalTtc, acompte);

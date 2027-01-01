@@ -110,6 +110,15 @@ export default async function DevisDetail({
         )}
       </p>
 
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Link
+          href={`/devis/${devis.id}/modifier`}
+          className="rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600"
+        >
+          Modifier le devis
+        </Link>
+      </div>
+
       <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
         <dl className="grid gap-3 sm:grid-cols-2">
           <div>
