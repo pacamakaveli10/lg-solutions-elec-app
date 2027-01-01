@@ -175,6 +175,7 @@ function donneesLigne(
   };
 }
 
+
 // ---------------- Clients ----------------
 
 export async function creerClient(
@@ -258,6 +259,94 @@ export async function supprimerClient(
   revalidatePath("/clients");
   redirect("/clients");
 }
+
+
+// ---------------- Projets ----------------
+
+const STATUTS_PROJET = ["EN_PREPARATION", "EN_COURS", "TERMINE", "ANNULE"];
+
+export async function creerProjet(
+  _etat: EtatFormulaire,
+  formData: FormData,
+): Promise<EtatFormulaire> {
+  const clientId = Number(texte(formData, "clientId"));
+  const titre = texte(formData, "titre");
+  const statut = texte(formData, "statut");
+  if (!Number.isInteger(clientId) || clientId <= 0) {
+    return { erreur: "Choisissez un client." };
+  }
+  if (!titre) return { erreur: "Le titre est obligatoire." };
+  if (!STATUTS_PROJET.includes(statut)) {
+    return { erreur: "Statut de projet invalide." };
+  }
+  try {
+    await prisma.projet.create({
+      data: {
+        titre,
+        description: texte(formData, "description") || null,
+        statut: statut as never,
+        clientId,
+      },
+    });
+  } catch {
+    return { erreur: "Impossible d'enregistrer ce projet. Réessayez." };
+  }
+  revalidatePath("/projets");
+  redirect("/projets");
+}
+
+export async function modifierProjet(
+  _etat: EtatFormulaire,
+  formData: FormData,
+): Promise<EtatFormulaire> {
+  const id = Number(texte(formData, "id"));
+  const clientId = Number(texte(formData, "clientId"));
+  const titre = texte(formData, "titre");
+  const statut = texte(formData, "statut");
+  if (!Number.isInteger(id) || id <= 0) return { erreur: "Projet invalide." };
+  if (!Number.isInteger(clientId) || clientId <= 0) {
+    return { erreur: "Choisissez un client." };
+  }
+  if (!titre) return { erreur: "Le titre est obligatoire." };
+  if (!STATUTS_PROJET.includes(statut)) {
+    return { erreur: "Statut de projet invalide." };
+  }
+  try {
+    await prisma.projet.update({
+      where: { id },
+      data: {
+        titre,
+        description: texte(formData, "description") || null,
+        statut: statut as never,
+        clientId,
+      },
+    });
+  } catch {
+    return { erreur: "Impossible d'enregistrer ce projet. Réessayez." };
+  }
+  revalidatePath("/projets");
+  revalidatePath(`/projets/${id}`);
+  redirect(`/projets/${id}`);
+}
+
+export async function supprimerProjet(
+  _etat: EtatFormulaire,
+  formData: FormData,
+): Promise<EtatFormulaire> {
+  const id = Number(texte(formData, "id"));
+  if (!Number.isInteger(id) || id <= 0) return { erreur: "Projet invalide." };
+  try {
+    await prisma.projet.delete({ where: { id } });
+  } catch {
+    return {
+      erreur:
+        "Impossible de supprimer : ce projet a des devis ou des factures.",
+    };
+  }
+  revalidatePath("/projets");
+  redirect("/projets");
+}
+
 
 // ---------------- Devis ----------------
 
@@ -548,6 +637,7 @@ export async function supprimerDevis(
   redirect("/devis");
 }
 
+
 // ---------------- Factures ----------------
 
 export async function creerFacture(
@@ -658,3 +748,4 @@ export async function supprimerFacture(
   revalidatePath("/factures");
   redirect("/factures");
 }
+

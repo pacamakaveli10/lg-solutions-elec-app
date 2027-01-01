@@ -11,6 +11,7 @@ export const metadata: Metadata = {
 const navigation = [
   { href: "/", label: "Tableau de bord" },
   { href: "/clients", label: "Clients" },
+  { href: "/projets", label: "Projets" },
   { href: "/devis", label: "Devis" },
   { href: "/factures", label: "Factures" },
   { href: "/parametres", label: "Paramètres" },
