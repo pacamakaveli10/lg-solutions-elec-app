@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import FormulaireFacture from "./formulaire-facture";
+import FormulaireFacture from "../formulaire-facture";
 
 export const dynamic = "force-dynamic";
 
