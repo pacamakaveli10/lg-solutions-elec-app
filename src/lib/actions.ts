@@ -177,7 +177,6 @@ function donneesLigne(
   };
 }
 
-
 // ---------------- Clients ----------------
 
 export async function creerClient(
@@ -261,7 +260,6 @@ export async function supprimerClient(
   revalidatePath("/clients");
   redirect("/clients");
 }
-
 
 // ---------------- Projets ----------------
 
@@ -348,283 +346,6 @@ export async function supprimerProjet(
   revalidatePath("/projets");
   redirect("/projets");
 }
-
-
-// ---------------- Acomptes ----------------
-
-// Le champ Devis.acompte est le montant convenu ; les versements effectifs
-// sont enregistrés ici, un devis ou une facture pouvant en recevoir plusieurs.
-export async function enregistrerAcompte(
-  _etat: EtatFormulaire,
-  formData: FormData,
-): Promise<EtatFormulaire> {
-  const devisId = Number(texte(formData, "devisId"));
-  const factureId = Number(texte(formData, "factureId"));
-  const montant = nombre(formData, "montant");
-  const aDevis = Number.isInteger(devisId) && devisId > 0;
-  const aFacture = Number.isInteger(factureId) && factureId > 0;
-  if (!aDevis && !aFacture) {
-    return { erreur: "Acompte sans devis ni facture." };
-  }
-  if (montant === null || montant <= 0) {
-    return { erreur: "Le montant doit être supérieur à 0." };
-  }
-  const dateVersement =
-    dateFormulaire(formData, "dateVersement") ?? new Date();
-  const methode = texte(formData, "methode") || null;
-  const reference = texte(formData, "reference") || null;
-  try {
-    if (aDevis) {
-      const devis = await prisma.devis.findUnique({
-        where: { id: devisId },
-        include: { acomptes: { select: { montant: true } } },
-      });
-      if (!devis) return { erreur: "Devis introuvable." };
-      const verse = devis.acomptes.reduce(
-        (somme, a) => somme + Number(a.montant),
-        0,
-      );
-      if (arrondir2(verse + montant) > arrondir2(Number(devis.totalTtc))) {
-        return {
-          erreur: `Le total versé ne peut pas dépasser le total TTC du devis (${formatMontantPlafond(devis.totalTtc)}).`,
-        };
-      }
-    }
-    if (aFacture) {
-      const facture = await prisma.facture.findUnique({
-        where: { id: factureId },
-        include: {
-          acomptes: { select: { montant: true } },
-          paiements: { select: { montant: true } },
-          avoirs: { select: { montant: true } },
-        },
-      });
-      if (!facture) return { erreur: "Facture introuvable." };
-      const resteDu = resteAPayerFacture(facture);
-      if (arrondir2(montant) > resteDu) {
-        return {
-          erreur: `Le montant ne peut pas dépasser le reste dû (${formatMontantPlafond(resteDu)}).`,
-        };
-      }
-    }
-    await prisma.acompte.create({
-      data: {
-        devisId: aDevis ? devisId : null,
-        factureId: aFacture ? factureId : null,
-        montant: decimal2(montant),
-        dateVersement,
-        methode,
-        reference,
-      },
-    });
-  } catch {
-    return { erreur: "Impossible d'enregistrer cet acompte. Réessayez." };
-  }
-  if (aDevis) {
-    revalidatePath(`/devis/${devisId}`);
-    redirect(`/devis/${devisId}`);
-  }
-  revalidatePath(`/factures/${factureId}`);
-  redirect(`/factures/${factureId}`);
-}
-
-export async function supprimerAcompte(formData: FormData): Promise<void> {
-  const id = Number(texte(formData, "id"));
-  if (!Number.isInteger(id) || id <= 0) return;
-  const acompte = await prisma.acompte.findUnique({ where: { id } });
-  if (!acompte) return;
-  await prisma.acompte.delete({ where: { id } }).catch(() => undefined);
-  if (acompte.devisId) {
-    revalidatePath(`/devis/${acompte.devisId}`);
-    redirect(`/devis/${acompte.devisId}`);
-  }
-  if (acompte.factureId) {
-    revalidatePath(`/factures/${acompte.factureId}`);
-    redirect(`/factures/${acompte.factureId}`);
-  }
-}
-
-function formatMontantPlafond(montant: unknown): string {
-  return `${Number(montant).toLocaleString("fr-BE", {
-    style: "currency",
-    currency: "EUR",
-  })}`;
-}
-
-
-// ---------------- Factures de situation ----------------
-
-// Une situation génère une facture normale (donc paiements, avoirs,
-// relances, UBL et référence structurée fonctionnent sans doublon).
-// L'avancement saisi est cumulé (ex. 40 %, puis 70 %, puis 100 %) ;
-// le montant facturé correspond à la tranche depuis la situation précédente.
-export async function creerSituation(
-  _etat: EtatFormulaire,
-  formData: FormData,
-): Promise<EtatFormulaire> {
-  const devisId = Number(texte(formData, "devisId"));
-  const projetId = Number(texte(formData, "projetId"));
-  const avancement = nombre(formData, "avancement");
-  const aDevis = Number.isInteger(devisId) && devisId > 0;
-  const aProjet = Number.isInteger(projetId) && projetId > 0;
-  if (!aDevis && !aProjet) {
-    return { erreur: "Choisissez un devis ou un projet." };
-  }
-  if (avancement === null || avancement <= 0 || avancement > 100) {
-    return {
-      erreur: "L'avancement cumulé doit être entre 0 et 100 %.",
-    };
-  }
-  try {
-    let clientId: number;
-    let tauxTva: number;
-    let montantHt: number;
-    let precedent = 0;
-    let numeroSituation = 1;
-    if (aDevis) {
-      const devis = await prisma.devis.findUnique({
-        where: { id: devisId },
-        include: {
-          lignes: { orderBy: { ordre: "asc" } },
-          situations: { orderBy: { avancement: "desc" }, take: 1 },
-        },
-      });
-      if (!devis) return { erreur: "Devis introuvable." };
-      clientId = devis.clientId;
-      tauxTva = devis.tauxTva;
-      precedent =
-        devis.situations.length > 0
-          ? Number(devis.situations[0].avancement)
-          : 0;
-      numeroSituation =
-        (await prisma.situation.count({ where: { devisId } })) + 1;
-      // Total HT recalculé depuis les lignes quand il y en a.
-      const totalHtDevis =
-        devis.lignes.length > 0
-          ? calculerTotaux(
-              devis.lignes.map(
-                (l): LigneSaisie => ({
-                  type: l.type,
-                  designation: l.designation,
-                  description: l.description,
-                  quantite: l.quantite === null ? null : Number(l.quantite),
-                  unite: l.unite,
-                  prixAchatHt:
-                    l.prixAchatHt === null ? null : Number(l.prixAchatHt),
-                  marge: l.marge === null ? null : Number(l.marge),
-                  prixVenteHt:
-                    l.prixVenteHt === null ? null : Number(l.prixVenteHt),
-                  remise: Number(l.remise),
-                  tauxTva: l.tauxTva,
-                  produitId: l.produitId,
-                }),
-              ),
-            ).totalHt
-          : Number(devis.totalHt);
-      montantHt = arrondir2(
-        (totalHtDevis * (avancement - precedent)) / 100,
-      );
-    } else {
-      const projet = await prisma.projet.findUnique({
-        where: { id: projetId },
-        include: {
-          situations: { orderBy: { avancement: "desc" }, take: 1 },
-        },
-      });
-      if (!projet) return { erreur: "Projet introuvable." };
-      clientId = projet.clientId;
-      const tauxSaisi = Number(texte(formData, "tauxTva"));
-      tauxTva = tauxSaisi === 6 ? 6 : 21;
-      precedent =
-        projet.situations.length > 0
-          ? Number(projet.situations[0].avancement)
-          : 0;
-      numeroSituation =
-        (await prisma.situation.count({ where: { projetId } })) + 1;
-      const montantSaisi = nombre(formData, "montantHt");
-      if (montantSaisi === null || montantSaisi <= 0) {
-        return {
-          erreur:
-            "Indiquez le montant HT de cette situation (sans devis lié).",
-        };
-      }
-      montantHt = arrondir2(montantSaisi);
-    }
-    if (avancement <= precedent) {
-      return {
-        erreur: `L'avancement doit dépasser ${precedent} % (dernière situation).`,
-      };
-    }
-    if (montantHt <= 0) {
-      return { erreur: "Le montant HT de cette situation est nul." };
-    }
-    const tranche = arrondir2(avancement - precedent);
-    const montantTva = arrondir2((montantHt * tauxTva) / 100);
-    const totalTtc = arrondir2(montantHt + montantTva);
-    const lignesSituation: LigneSaisie[] = [
-      {
-        type: "SECTION",
-        designation: `Situation n° ${numeroSituation} — avancement ${avancement} %`,
-        tauxTva,
-      },
-      {
-        type: "FOURNITURE",
-        designation: `Travaux — avancement ${avancement} % (tranche ${tranche} %)`,
-        quantite: 1,
-        unite: "forfait",
-        prixVenteHt: montantHt,
-        remise: 0,
-        tauxTva,
-      },
-    ];
-    const facture = await prisma.$transaction(async (tx) => {
-      const creee = await tx.facture.create({
-        data: {
-          numero: "TEMP",
-          clientId,
-          projetId: aProjet ? projetId : null,
-          devisId: aDevis ? devisId : null,
-          tauxTva,
-          totalHt: decimal2(montantHt),
-          totalTva: decimal2(montantTva),
-          totalTtc: decimal2(totalTtc),
-          dateEcheance: null,
-          lignes: {
-            create: lignesSituation.map((ligne, i) =>
-              donneesLigne(ligne, i),
-            ),
-          },
-        },
-      });
-      const factureFinale = await tx.facture.update({
-        where: { id: creee.id },
-        data: {
-          numero: numeroAnnuel("FAC", creee.id),
-          referenceStructuree: calculerReferenceStructuree(creee.id),
-        },
-      });
-      await tx.situation.create({
-        data: {
-          devisId: aDevis ? devisId : null,
-          projetId: aProjet ? projetId : null,
-          avancement: decimal2(avancement),
-          factureId: factureFinale.id,
-        },
-      });
-      return factureFinale;
-    });
-    revalidatePath("/factures");
-    if (aDevis) revalidatePath(`/devis/${devisId}`);
-    if (aProjet) revalidatePath(`/projets/${projetId}`);
-    redirect(`/factures/${facture.id}`);
-  } catch {
-    return {
-      erreur:
-        "Impossible de créer cette facture de situation. Réessayez.",
-    };
-  }
-}
-
 
 // ---------------- Devis ----------------
 
@@ -915,6 +636,345 @@ export async function supprimerDevis(
   redirect("/devis");
 }
 
+// ---------------- Acomptes ----------------
+
+// Le champ Devis.acompte est le montant convenu ; les versements effectifs
+// sont enregistrés ici, un devis ou une facture pouvant en recevoir plusieurs.
+export async function enregistrerAcompte(
+  _etat: EtatFormulaire,
+  formData: FormData,
+): Promise<EtatFormulaire> {
+  const devisId = Number(texte(formData, "devisId"));
+  const factureId = Number(texte(formData, "factureId"));
+  const montant = nombre(formData, "montant");
+  const aDevis = Number.isInteger(devisId) && devisId > 0;
+  const aFacture = Number.isInteger(factureId) && factureId > 0;
+  if (!aDevis && !aFacture) {
+    return { erreur: "Acompte sans devis ni facture." };
+  }
+  if (montant === null || montant <= 0) {
+    return { erreur: "Le montant doit être supérieur à 0." };
+  }
+  const dateVersement =
+    dateFormulaire(formData, "dateVersement") ?? new Date();
+  const methode = texte(formData, "methode") || null;
+  const reference = texte(formData, "reference") || null;
+  try {
+    if (aDevis) {
+      const devis = await prisma.devis.findUnique({
+        where: { id: devisId },
+        include: { acomptes: { select: { montant: true } } },
+      });
+      if (!devis) return { erreur: "Devis introuvable." };
+      const verse = devis.acomptes.reduce(
+        (somme, a) => somme + Number(a.montant),
+        0,
+      );
+      if (arrondir2(verse + montant) > arrondir2(Number(devis.totalTtc))) {
+        return {
+          erreur: `Le total versé ne peut pas dépasser le total TTC du devis (${formatMontantPlafond(devis.totalTtc)}).`,
+        };
+      }
+    }
+    if (aFacture) {
+      const facture = await prisma.facture.findUnique({
+        where: { id: factureId },
+        include: {
+          acomptes: { select: { montant: true } },
+          paiements: { select: { montant: true } },
+          avoirs: { select: { montant: true } },
+        },
+      });
+      if (!facture) return { erreur: "Facture introuvable." };
+      const resteDu = resteAPayerFacture(facture);
+      if (arrondir2(montant) > resteDu) {
+        return {
+          erreur: `Le montant ne peut pas dépasser le reste dû (${formatMontantPlafond(resteDu)}).`,
+        };
+      }
+    }
+    await prisma.acompte.create({
+      data: {
+        devisId: aDevis ? devisId : null,
+        factureId: aFacture ? factureId : null,
+        montant: decimal2(montant),
+        dateVersement,
+        methode,
+        reference,
+      },
+    });
+  } catch {
+    return { erreur: "Impossible d'enregistrer cet acompte. Réessayez." };
+  }
+  if (aDevis) {
+    revalidatePath(`/devis/${devisId}`);
+    redirect(`/devis/${devisId}`);
+  }
+  revalidatePath(`/factures/${factureId}`);
+  redirect(`/factures/${factureId}`);
+}
+
+export async function supprimerAcompte(formData: FormData): Promise<void> {
+  const id = Number(texte(formData, "id"));
+  if (!Number.isInteger(id) || id <= 0) return;
+  const acompte = await prisma.acompte.findUnique({ where: { id } });
+  if (!acompte) return;
+  await prisma.acompte.delete({ where: { id } }).catch(() => undefined);
+  if (acompte.devisId) {
+    revalidatePath(`/devis/${acompte.devisId}`);
+    redirect(`/devis/${acompte.devisId}`);
+  }
+  if (acompte.factureId) {
+    revalidatePath(`/factures/${acompte.factureId}`);
+    redirect(`/factures/${acompte.factureId}`);
+  }
+}
+
+function formatMontantPlafond(montant: unknown): string {
+  return `${Number(montant).toLocaleString("fr-BE", {
+    style: "currency",
+    currency: "EUR",
+  })}`;
+}
+
+// ---------------- Factures de situation ----------------
+
+// Une situation génère une facture normale (donc paiements, avoirs,
+// relances, UBL et référence structurée fonctionnent sans doublon).
+// L'avancement saisi est cumulé (ex. 40 %, puis 70 %, puis 100 %) ;
+// le montant facturé correspond à la tranche depuis la situation précédente.
+export async function creerSituation(
+  _etat: EtatFormulaire,
+  formData: FormData,
+): Promise<EtatFormulaire> {
+  const devisId = Number(texte(formData, "devisId"));
+  const projetId = Number(texte(formData, "projetId"));
+  const avancement = nombre(formData, "avancement");
+  const aDevis = Number.isInteger(devisId) && devisId > 0;
+  const aProjet = Number.isInteger(projetId) && projetId > 0;
+  if (!aDevis && !aProjet) {
+    return { erreur: "Choisissez un devis ou un projet." };
+  }
+  if (avancement === null || avancement <= 0 || avancement > 100) {
+    return {
+      erreur: "L'avancement cumulé doit être entre 0 et 100 %.",
+    };
+  }
+  try {
+    let clientId: number;
+    let tauxTva: number;
+    let montantHt: number;
+    let precedent = 0;
+    let numeroSituation = 1;
+    if (aDevis) {
+      const devis = await prisma.devis.findUnique({
+        where: { id: devisId },
+        include: {
+          lignes: { orderBy: { ordre: "asc" } },
+          situations: { orderBy: { avancement: "desc" }, take: 1 },
+        },
+      });
+      if (!devis) return { erreur: "Devis introuvable." };
+      clientId = devis.clientId;
+      tauxTva = devis.tauxTva;
+      precedent =
+        devis.situations.length > 0
+          ? Number(devis.situations[0].avancement)
+          : 0;
+      numeroSituation =
+        (await prisma.situation.count({ where: { devisId } })) + 1;
+      // Total HT recalculé depuis les lignes quand il y en a.
+      const totalHtDevis =
+        devis.lignes.length > 0
+          ? calculerTotaux(
+              devis.lignes.map(
+                (l): LigneSaisie => ({
+                  type: l.type,
+                  designation: l.designation,
+                  description: l.description,
+                  quantite: l.quantite === null ? null : Number(l.quantite),
+                  unite: l.unite,
+                  prixAchatHt:
+                    l.prixAchatHt === null ? null : Number(l.prixAchatHt),
+                  marge: l.marge === null ? null : Number(l.marge),
+                  prixVenteHt:
+                    l.prixVenteHt === null ? null : Number(l.prixVenteHt),
+                  remise: Number(l.remise),
+                  tauxTva: l.tauxTva,
+                  produitId: l.produitId,
+                }),
+              ),
+            ).totalHt
+          : Number(devis.totalHt);
+      montantHt = arrondir2(
+        (totalHtDevis * (avancement - precedent)) / 100,
+      );
+    } else {
+      const projet = await prisma.projet.findUnique({
+        where: { id: projetId },
+        include: {
+          situations: { orderBy: { avancement: "desc" }, take: 1 },
+        },
+      });
+      if (!projet) return { erreur: "Projet introuvable." };
+      clientId = projet.clientId;
+      const tauxSaisi = Number(texte(formData, "tauxTva"));
+      tauxTva = tauxSaisi === 6 ? 6 : 21;
+      precedent =
+        projet.situations.length > 0
+          ? Number(projet.situations[0].avancement)
+          : 0;
+      numeroSituation =
+        (await prisma.situation.count({ where: { projetId } })) + 1;
+      const montantSaisi = nombre(formData, "montantHt");
+      if (montantSaisi === null || montantSaisi <= 0) {
+        return {
+          erreur:
+            "Indiquez le montant HT de cette situation (sans devis lié).",
+        };
+      }
+      montantHt = arrondir2(montantSaisi);
+    }
+    if (avancement <= precedent) {
+      return {
+        erreur: `L'avancement doit dépasser ${precedent} % (dernière situation).`,
+      };
+    }
+    if (montantHt <= 0) {
+      return { erreur: "Le montant HT de cette situation est nul." };
+    }
+    const tranche = arrondir2(avancement - precedent);
+    const montantTva = arrondir2((montantHt * tauxTva) / 100);
+    const totalTtc = arrondir2(montantHt + montantTva);
+    const lignesSituation: LigneSaisie[] = [
+      {
+        type: "SECTION",
+        designation: `Situation n° ${numeroSituation} — avancement ${avancement} %`,
+        tauxTva,
+      },
+      {
+        type: "FOURNITURE",
+        designation: `Travaux — avancement ${avancement} % (tranche ${tranche} %)`,
+        quantite: 1,
+        unite: "forfait",
+        prixVenteHt: montantHt,
+        remise: 0,
+        tauxTva,
+      },
+    ];
+    const facture = await prisma.$transaction(async (tx) => {
+      const creee = await tx.facture.create({
+        data: {
+          numero: "TEMP",
+          clientId,
+          projetId: aProjet ? projetId : null,
+          devisId: aDevis ? devisId : null,
+          tauxTva,
+          totalHt: decimal2(montantHt),
+          totalTva: decimal2(montantTva),
+          totalTtc: decimal2(totalTtc),
+          dateEcheance: null,
+          lignes: {
+            create: lignesSituation.map((ligne, i) =>
+              donneesLigne(ligne, i),
+            ),
+          },
+        },
+      });
+      const factureFinale = await tx.facture.update({
+        where: { id: creee.id },
+        data: {
+          numero: numeroAnnuel("FAC", creee.id),
+          referenceStructuree: calculerReferenceStructuree(creee.id),
+        },
+      });
+      await tx.situation.create({
+        data: {
+          devisId: aDevis ? devisId : null,
+          projetId: aProjet ? projetId : null,
+          avancement: decimal2(avancement),
+          factureId: factureFinale.id,
+        },
+      });
+      return factureFinale;
+    });
+    revalidatePath("/factures");
+    if (aDevis) revalidatePath(`/devis/${devisId}`);
+    if (aProjet) revalidatePath(`/projets/${projetId}`);
+    redirect(`/factures/${facture.id}`);
+  } catch {
+    return {
+      erreur:
+        "Impossible de créer cette facture de situation. Réessayez.",
+    };
+  }
+}
+
+// ---------------- Avoirs ----------------
+
+// Un avoir réduit le montant dû de la facture. Le recalcul du statut
+// de la facture après un avoir sera fait en deuxième vague (§5).
+export async function creerAvoir(
+  _etat: EtatFormulaire,
+  formData: FormData,
+): Promise<EtatFormulaire> {
+  const factureId = Number(texte(formData, "factureId"));
+  const montant = nombre(formData, "montant");
+  if (!Number.isInteger(factureId) || factureId <= 0) {
+    return { erreur: "Facture invalide." };
+  }
+  if (montant === null || montant <= 0) {
+    return { erreur: "Le montant doit être supérieur à 0." };
+  }
+  const dateEmission = dateFormulaire(formData, "dateEmission") ?? new Date();
+  const motif = texte(formData, "motif") || null;
+  try {
+    const facture = await prisma.facture.findUnique({
+      where: { id: factureId },
+      include: {
+        paiements: { select: { montant: true } },
+        avoirs: { select: { montant: true } },
+        acomptes: { select: { montant: true } },
+      },
+    });
+    if (!facture) return { erreur: "Facture introuvable." };
+    const resteDu = resteAPayerFacture(facture);
+    if (arrondir2(montant) > resteDu) {
+      return {
+        erreur: `Le montant ne peut pas dépasser le reste dû (${formatMontantPlafond(resteDu)}).`,
+      };
+    }
+    await prisma.$transaction(async (tx) => {
+      const cree = await tx.avoir.create({
+        data: {
+          numero: "TEMP",
+          factureId,
+          dateEmission,
+          montant: decimal2(montant),
+          motif,
+        },
+      });
+      await tx.avoir.update({
+        where: { id: cree.id },
+        data: { numero: numeroAnnuel("AVO", cree.id) },
+      });
+    });
+    revalidatePath(`/factures/${factureId}`);
+    redirect(`/factures/${factureId}`);
+  } catch {
+    return { erreur: "Impossible d'enregistrer cet avoir. Réessayez." };
+  }
+}
+
+export async function supprimerAvoir(formData: FormData): Promise<void> {
+  const id = Number(texte(formData, "id"));
+  if (!Number.isInteger(id) || id <= 0) return;
+  const avoir = await prisma.avoir.findUnique({ where: { id } });
+  if (!avoir) return;
+  await prisma.avoir.delete({ where: { id } }).catch(() => undefined);
+  revalidatePath(`/factures/${avoir.factureId}`);
+  redirect(`/factures/${avoir.factureId}`);
+}
 
 // ---------------- Factures ----------------
 
@@ -1026,4 +1086,3 @@ export async function supprimerFacture(
   revalidatePath("/factures");
   redirect("/factures");
 }
-

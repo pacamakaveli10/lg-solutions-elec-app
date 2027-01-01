@@ -7,15 +7,18 @@ import { calculerTotaux, type LigneSaisie } from "@/lib/lignes";
 import {
   resteAPayerFacture,
   totalPaye,
+  totalAvoirs,
   totalAcomptes,
 } from "@/lib/soldes";
 import {
   modifierStatutFacture,
   supprimerFacture,
   supprimerAcompte,
+  supprimerAvoir,
 } from "@/lib/actions";
 import BoutonSupprimer from "@/app/bouton-supprimer";
 import FormulaireAcompte from "@/app/formulaire-acompte";
+import FormulaireAvoir from "@/app/formulaire-avoir";
 import TableauLignes from "@/app/tableau-lignes";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +46,7 @@ export default async function FactureDetail({
       lignes: { orderBy: { ordre: "asc" } },
       paiements: { orderBy: { datePaiement: "desc" } },
       acomptes: { orderBy: { dateVersement: "desc" } },
+      avoirs: { orderBy: { dateEmission: "desc" } },
     },
   });
   if (!facture) notFound();
@@ -78,15 +82,15 @@ export default async function FactureDetail({
           tvaParTaux: { [facture.tauxTva]: Number(facture.totalTva) },
         };
 
-  // Solde : les acomptes versés sont déduits du reste à payer
-  // (les avoirs seront déduits aussi, voir §4).
+  // Solde : les acomptes versés et les avoirs sont déduits du reste à payer.
   const solde = {
     totalTtc: totaux.totalTtc,
     paiements: facture.paiements,
-    avoirs: [],
+    avoirs: facture.avoirs,
     acomptes: facture.acomptes,
   };
   const montantPaye = totalPaye(solde);
+  const montantAvoirs = totalAvoirs(solde);
   const montantAcomptes = totalAcomptes(solde);
   const resteAPayer = resteAPayerFacture(solde);
 
@@ -224,6 +228,12 @@ export default async function FactureDetail({
             </dd>
           </div>
           <div className="flex justify-between gap-2">
+            <dt className="text-slate-600">Avoirs émis</dt>
+            <dd className="font-medium text-marine-700">
+              {formatEuros(montantAvoirs)}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-2">
             <dt className="text-slate-600">Acomptes versés</dt>
             <dd className="font-medium text-marine-700">
               {formatEuros(montantAcomptes)}
@@ -275,6 +285,44 @@ export default async function FactureDetail({
           </ul>
         )}
         <FormulaireAcompte factureId={facture.id} plafond={resteAPayer} />
+      </section>
+
+      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="font-semibold text-marine-700">Avoirs</h2>
+        {facture.avoirs.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-500">
+            Aucun avoir émis sur cette facture.
+          </p>
+        ) : (
+          <ul className="mt-3 space-y-2 text-sm">
+            {facture.avoirs.map((a) => (
+              <li
+                key={a.id}
+                className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2"
+              >
+                <span className="text-slate-700">
+                  {a.numero} — {formatDate(a.dateEmission)}
+                  {a.motif ? ` — ${a.motif}` : ""}
+                </span>
+                <span className="flex items-center gap-3">
+                  <span className="font-semibold text-marine-700">
+                    −{formatEuros(a.montant)}
+                  </span>
+                  <form action={supprimerAvoir}>
+                    <input type="hidden" name="id" value={a.id} />
+                    <button
+                      type="submit"
+                      className="text-xs font-medium text-red-700 underline hover:text-red-900"
+                    >
+                      Supprimer
+                    </button>
+                  </form>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <FormulaireAvoir factureId={facture.id} plafond={resteAPayer} />
       </section>
 
       <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
