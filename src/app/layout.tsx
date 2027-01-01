@@ -13,6 +13,7 @@ const navigation = [
   { href: "/clients", label: "Clients" },
   { href: "/devis", label: "Devis" },
   { href: "/factures", label: "Factures" },
+  { href: "/parametres", label: "Paramètres" },
 ];
 
 export default function RootLayout({
@@ -56,8 +57,8 @@ export default function RootLayout({
         </header>
         <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
         <footer className="border-t border-slate-200 py-4 text-center text-xs text-slate-500">
-          LG Solutions Elec — Waterloo — Application de gestion (phase 1 :
-          socle)
+          LG Solutions Elec — Waterloo — Application de gestion (phase 1b :
+          base branchée, clients / devis / factures)
         </footer>
       </body>
     </html>
