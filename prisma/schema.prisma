@@ -1,0 +1,133 @@
+// Schéma de données — LG Solutions Elec
+// Base Postgres. TVA belge (6 % ou 21 %) et référence de paiement
+// structurée belge (12 chiffres, norme RF belge) dès la phase 1.
+// Aucune donnée réelle dans ce dépôt : le schéma seul est versionné.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum StatutProjet {
+  EN_PREPARATION
+  EN_COURS
+  TERMINE
+  ANNULE
+}
+
+enum StatutDevis {
+  BROUILLON
+  ENVOYE
+  ACCEPTE
+  REFUSE
+  EXPIRE
+}
+
+enum StatutFacture {
+  BROUILLON
+  ENVOYEE
+  PAYEE
+  EN_RETARD
+  ANNULEE
+}
+
+model Client {
+  id         Int      @id @default(autoincrement())
+  nom        String
+  prenom     String?
+  email      String?
+  telephone  String?
+  adresse    String?
+  codePostal String?
+  ville      String?
+  pays       String   @default("Belgique")
+  numeroTva  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  projets  Projet[]
+  devis    Devis[]
+  factures Facture[]
+}
+
+model Projet {
+  id          Int          @id @default(autoincrement())
+  titre       String
+  description String?
+  statut      StatutProjet @default(EN_PREPARATION)
+  clientId    Int
+  client      Client       @relation(fields: [clientId], references: [id])
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  devis    Devis[]
+  factures Facture[]
+}
+
+model Devis {
+  id            Int         @id @default(autoincrement())
+  numero        String      @unique
+  clientId      Int
+  client        Client      @relation(fields: [clientId], references: [id])
+  projetId      Int?
+  projet        Projet?     @relation(fields: [projetId], references: [id])
+  statut        StatutDevis @default(BROUILLON)
+  tauxTva       Int         @default(21) // 6 ou 21 (TVA belge)
+  totalHt       Decimal     @db.Decimal(10, 2)
+  totalTva      Decimal     @db.Decimal(10, 2)
+  totalTtc      Decimal     @db.Decimal(10, 2)
+  dateEmission  DateTime    @default(now())
+  dateValidite  DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+model Facture {
+  id                   Int           @id @default(autoincrement())
+  numero               String        @unique
+  clientId             Int
+  client               Client        @relation(fields: [clientId], references: [id])
+  projetId             Int?
+  projet               Projet?       @relation(fields: [projetId], references: [id])
+  statut               StatutFacture @default(BROUILLON)
+  tauxTva              Int           @default(21) // 6 ou 21 (TVA belge)
+  totalHt              Decimal       @db.Decimal(10, 2)
+  totalTva             Decimal       @db.Decimal(10, 2)
+  totalTtc             Decimal       @db.Decimal(10, 2)
+  // Référence de paiement structurée belge (12 chiffres, ex. +++000/0000/00000+++)
+  referenceStructuree  String?       @unique
+  dateEmission         DateTime      @default(now())
+  dateEcheance         DateTime?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  paiements Paiement[]
+}
+
+model Produit {
+  id          Int      @id @default(autoincrement())
+  nom         String
+  description String?
+  prixHt      Decimal  @db.Decimal(10, 2)
+  tauxTva     Int      @default(21) // 6 ou 21 (TVA belge)
+  unite       String   @default("pièce")
+  reference   String?  @unique
+  actif       Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Paiement {
+  id            Int      @id @default(autoincrement())
+  factureId     Int
+  facture       Facture  @relation(fields: [factureId], references: [id])
+  montant       Decimal  @db.Decimal(10, 2)
+  datePaiement  DateTime @default(now())
+  methode       String? // virement, espèces, carte…
+  reference     String?
+  createdAt     DateTime @default(now())
+}

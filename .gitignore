@@ -1,0 +1,23 @@
+# Dépendances
+/node_modules
+
+# Next.js
+/.next/
+/out/
+
+# Production
+/build
+
+# Divers
+.DS_Store
+*.log
+.vercel
+
+# Variables d'environnement — ne jamais commiter de secret.
+# Seul .env.example (avec des placeholders) est versionné.
+/.env
+.env.*
+!.env.example
+
+# Prisma
+/prisma/migrations/*.sql
