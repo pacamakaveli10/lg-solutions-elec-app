@@ -8,10 +8,15 @@
 
 -- Nouveaux statuts de devis : on recrée l'enum (ALTER TYPE ... ADD VALUE
 -- est interdit dans un bloc de transaction, or `migrate deploy` en utilise un).
+-- Le DEFAULT de la colonne doit être retiré avant le changement de type
+-- (Postgres ne peut pas le convertir automatiquement, erreur 42804),
+-- puis remis après.
+ALTER TABLE "Devis" ALTER COLUMN "statut" DROP DEFAULT;
 CREATE TYPE "StatutDevis_new" AS ENUM ('BROUILLON', 'ENVOYE', 'ACCEPTE', 'A_FACTURER', 'FACTURE', 'REFUSE', 'EXPIRE');
 ALTER TABLE "Devis" ALTER COLUMN "statut" TYPE "StatutDevis_new" USING ("statut"::text::"StatutDevis_new");
 ALTER TYPE "StatutDevis" RENAME TO "StatutDevis_old";
 ALTER TYPE "StatutDevis_new" RENAME TO "StatutDevis";
+ALTER TABLE "Devis" ALTER COLUMN "statut" SET DEFAULT 'BROUILLON';
 DROP TYPE "StatutDevis_old";
 
 -- CreateEnum
