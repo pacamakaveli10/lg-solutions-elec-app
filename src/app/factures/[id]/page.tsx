@@ -4,8 +4,18 @@ import { prisma } from "@/lib/prisma";
 import { formatEuros, formatDate } from "@/lib/format";
 import { LIBELLES_STATUT_FACTURE } from "@/lib/statuts";
 import { calculerTotaux, type LigneSaisie } from "@/lib/lignes";
-import { modifierStatutFacture, supprimerFacture } from "@/lib/actions";
+import {
+  resteAPayerFacture,
+  totalPaye,
+  totalAcomptes,
+} from "@/lib/soldes";
+import {
+  modifierStatutFacture,
+  supprimerFacture,
+  supprimerAcompte,
+} from "@/lib/actions";
 import BoutonSupprimer from "@/app/bouton-supprimer";
+import FormulaireAcompte from "@/app/formulaire-acompte";
 import TableauLignes from "@/app/tableau-lignes";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +42,7 @@ export default async function FactureDetail({
       devis: true,
       lignes: { orderBy: { ordre: "asc" } },
       paiements: { orderBy: { datePaiement: "desc" } },
+      acomptes: { orderBy: { dateVersement: "desc" } },
     },
   });
   if (!facture) notFound();
@@ -66,6 +77,18 @@ export default async function FactureDetail({
           htParTaux: { [facture.tauxTva]: Number(facture.totalHt) },
           tvaParTaux: { [facture.tauxTva]: Number(facture.totalTva) },
         };
+
+  // Solde : les acomptes versés sont déduits du reste à payer
+  // (les avoirs seront déduits aussi, voir §4).
+  const solde = {
+    totalTtc: totaux.totalTtc,
+    paiements: facture.paiements,
+    avoirs: [],
+    acomptes: facture.acomptes,
+  };
+  const montantPaye = totalPaye(solde);
+  const montantAcomptes = totalAcomptes(solde);
+  const resteAPayer = resteAPayerFacture(solde);
 
   return (
     <div>
@@ -183,6 +206,75 @@ export default async function FactureDetail({
             </dd>
           </div>
         </dl>
+      </section>
+
+      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="font-semibold text-marine-700">Solde</h2>
+        <dl className="mt-3 space-y-1 text-sm">
+          <div className="flex justify-between gap-2">
+            <dt className="text-slate-600">Total TTC</dt>
+            <dd className="font-medium text-marine-700">
+              {formatEuros(totaux.totalTtc)}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-2">
+            <dt className="text-slate-600">Payé</dt>
+            <dd className="font-medium text-marine-700">
+              {formatEuros(montantPaye)}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-2">
+            <dt className="text-slate-600">Acomptes versés</dt>
+            <dd className="font-medium text-marine-700">
+              {formatEuros(montantAcomptes)}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-2">
+            <dt className="font-semibold text-slate-700">Reste à payer</dt>
+            <dd className="font-semibold text-marine-700">
+              {formatEuros(resteAPayer)}
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="font-semibold text-marine-700">Acomptes</h2>
+        {facture.acomptes.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-500">
+            Aucun acompte versé sur cette facture.
+          </p>
+        ) : (
+          <ul className="mt-3 space-y-2 text-sm">
+            {facture.acomptes.map((a) => (
+              <li
+                key={a.id}
+                className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2"
+              >
+                <span className="text-slate-700">
+                  {formatDate(a.dateVersement)}
+                  {a.methode ? ` — ${a.methode}` : ""}
+                  {a.reference ? ` (${a.reference})` : ""}
+                </span>
+                <span className="flex items-center gap-3">
+                  <span className="font-semibold text-marine-700">
+                    {formatEuros(a.montant)}
+                  </span>
+                  <form action={supprimerAcompte}>
+                    <input type="hidden" name="id" value={a.id} />
+                    <button
+                      type="submit"
+                      className="text-xs font-medium text-red-700 underline hover:text-red-900"
+                    >
+                      Supprimer
+                    </button>
+                  </form>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <FormulaireAcompte factureId={facture.id} plafond={resteAPayer} />
       </section>
 
       <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">

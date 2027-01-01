@@ -12,8 +12,10 @@ import {
 import {
   modifierStatutDevis,
   supprimerDevis,
+  supprimerAcompte,
 } from "@/lib/actions";
 import BoutonSupprimer from "@/app/bouton-supprimer";
+import FormulaireAcompte from "@/app/formulaire-acompte";
 import BoutonFacturer from "../bouton-facturer";
 import TableauLignes from "@/app/tableau-lignes";
 
@@ -48,6 +50,7 @@ export default async function DevisDetail({
       projet: true,
       lignes: { orderBy: { ordre: "asc" } },
       factures: { orderBy: { createdAt: "desc" } },
+      acomptes: { orderBy: { dateVersement: "desc" } },
     },
   });
   if (!devis) notFound();
@@ -79,6 +82,19 @@ export default async function DevisDetail({
   const net = netAPayer(
     totaux.totalTtc,
     devis.acompte === null ? null : Number(devis.acompte),
+  );
+  // Acomptes versés (effectifs) : le champ devis.acompte reste le montant convenu.
+  const totalVerse = devis.acomptes.reduce(
+    (somme, a) => somme + Number(a.montant),
+    0,
+  );
+  const resteAcompte = Math.max(
+    0,
+    Math.round(
+      ((devis.acompte === null ? totaux.totalTtc : Number(devis.acompte)) -
+        totalVerse) *
+        100,
+    ) / 100,
   );
   const rentabilite =
     devis.lignes.length > 0 ? calculerRentabilite(lignesSaisies) : null;
@@ -252,6 +268,70 @@ export default async function DevisDetail({
             <dd className="font-semibold text-marine-700">{formatEuros(net)}</dd>
           </div>
         </dl>
+      </section>
+
+      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="font-semibold text-marine-700">Acomptes</h2>
+        <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
+          <div>
+            <dt className="text-xs font-medium text-slate-500">
+              Acompte convenu
+            </dt>
+            <dd className="font-semibold text-marine-700">
+              {devis.acompte === null
+                ? "Aucun acompte convenu"
+                : formatEuros(devis.acompte)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs font-medium text-slate-500">
+              Acompte versé
+            </dt>
+            <dd className="font-semibold text-marine-700">
+              {formatEuros(totalVerse)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs font-medium text-slate-500">Reste</dt>
+            <dd className="font-semibold text-marine-700">
+              {formatEuros(resteAcompte)}
+            </dd>
+          </div>
+        </dl>
+        {devis.acomptes.length > 0 && (
+          <ul className="mt-3 space-y-2 text-sm">
+            {devis.acomptes.map((a) => (
+              <li
+                key={a.id}
+                className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2"
+              >
+                <span className="text-slate-700">
+                  {formatDate(a.dateVersement)}
+                  {a.methode ? ` — ${a.methode}` : ""}
+                  {a.reference ? ` (${a.reference})` : ""}
+                </span>
+                <span className="flex items-center gap-3">
+                  <span className="font-semibold text-marine-700">
+                    {formatEuros(a.montant)}
+                  </span>
+                  <form action={supprimerAcompte}>
+                    <input type="hidden" name="id" value={a.id} />
+                    <button
+                      type="submit"
+                      className="text-xs font-medium text-red-700 underline hover:text-red-900"
+                    >
+                      Supprimer
+                    </button>
+                  </form>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <FormulaireAcompte
+          devisId={devis.id}
+          plafond={Math.max(0, totaux.totalTtc - totalVerse)}
+        />
       </section>
 
       {rentabilite && (

@@ -5,11 +5,13 @@ import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { calculerReferenceStructuree } from "@/lib/reference-structuree";
+import { resteAPayerFacture } from "@/lib/soldes";
 import {
   calculerTotaux,
   prixVenteLigne,
   totalLigne,
   ligneSansPrixEtQuantite,
+  arrondir2,
   type LigneSaisie,
   type TypeLigne,
 } from "@/lib/lignes";
@@ -345,6 +347,108 @@ export async function supprimerProjet(
   }
   revalidatePath("/projets");
   redirect("/projets");
+}
+
+
+// ---------------- Acomptes ----------------
+
+// Le champ Devis.acompte est le montant convenu ; les versements effectifs
+// sont enregistrés ici, un devis ou une facture pouvant en recevoir plusieurs.
+export async function enregistrerAcompte(
+  _etat: EtatFormulaire,
+  formData: FormData,
+): Promise<EtatFormulaire> {
+  const devisId = Number(texte(formData, "devisId"));
+  const factureId = Number(texte(formData, "factureId"));
+  const montant = nombre(formData, "montant");
+  const aDevis = Number.isInteger(devisId) && devisId > 0;
+  const aFacture = Number.isInteger(factureId) && factureId > 0;
+  if (!aDevis && !aFacture) {
+    return { erreur: "Acompte sans devis ni facture." };
+  }
+  if (montant === null || montant <= 0) {
+    return { erreur: "Le montant doit être supérieur à 0." };
+  }
+  const dateVersement =
+    dateFormulaire(formData, "dateVersement") ?? new Date();
+  const methode = texte(formData, "methode") || null;
+  const reference = texte(formData, "reference") || null;
+  try {
+    if (aDevis) {
+      const devis = await prisma.devis.findUnique({
+        where: { id: devisId },
+        include: { acomptes: { select: { montant: true } } },
+      });
+      if (!devis) return { erreur: "Devis introuvable." };
+      const verse = devis.acomptes.reduce(
+        (somme, a) => somme + Number(a.montant),
+        0,
+      );
+      if (arrondir2(verse + montant) > arrondir2(Number(devis.totalTtc))) {
+        return {
+          erreur: `Le total versé ne peut pas dépasser le total TTC du devis (${formatMontantPlafond(devis.totalTtc)}).`,
+        };
+      }
+    }
+    if (aFacture) {
+      const facture = await prisma.facture.findUnique({
+        where: { id: factureId },
+        include: {
+          acomptes: { select: { montant: true } },
+          paiements: { select: { montant: true } },
+          avoirs: { select: { montant: true } },
+        },
+      });
+      if (!facture) return { erreur: "Facture introuvable." };
+      const resteDu = resteAPayerFacture(facture);
+      if (arrondir2(montant) > resteDu) {
+        return {
+          erreur: `Le montant ne peut pas dépasser le reste dû (${formatMontantPlafond(resteDu)}).`,
+        };
+      }
+    }
+    await prisma.acompte.create({
+      data: {
+        devisId: aDevis ? devisId : null,
+        factureId: aFacture ? factureId : null,
+        montant: decimal2(montant),
+        dateVersement,
+        methode,
+        reference,
+      },
+    });
+  } catch {
+    return { erreur: "Impossible d'enregistrer cet acompte. Réessayez." };
+  }
+  if (aDevis) {
+    revalidatePath(`/devis/${devisId}`);
+    redirect(`/devis/${devisId}`);
+  }
+  revalidatePath(`/factures/${factureId}`);
+  redirect(`/factures/${factureId}`);
+}
+
+export async function supprimerAcompte(formData: FormData): Promise<void> {
+  const id = Number(texte(formData, "id"));
+  if (!Number.isInteger(id) || id <= 0) return;
+  const acompte = await prisma.acompte.findUnique({ where: { id } });
+  if (!acompte) return;
+  await prisma.acompte.delete({ where: { id } }).catch(() => undefined);
+  if (acompte.devisId) {
+    revalidatePath(`/devis/${acompte.devisId}`);
+    redirect(`/devis/${acompte.devisId}`);
+  }
+  if (acompte.factureId) {
+    revalidatePath(`/factures/${acompte.factureId}`);
+    redirect(`/factures/${acompte.factureId}`);
+  }
+}
+
+function formatMontantPlafond(montant: unknown): string {
+  return `${Number(montant).toLocaleString("fr-BE", {
+    style: "currency",
+    currency: "EUR",
+  })}`;
 }
 
 
