@@ -5,10 +5,28 @@ import FormulaireDevis from "../formulaire-devis";
 export const dynamic = "force-dynamic";
 
 export default async function NouveauDevis() {
-  const clients = await prisma.client.findMany({
-    orderBy: { nom: "asc" },
-    select: { id: true, nom: true, prenom: true },
-  });
+  const [clients, projets, produits] = await Promise.all([
+    prisma.client.findMany({
+      orderBy: { nom: "asc" },
+      select: { id: true, nom: true, prenom: true },
+    }),
+    prisma.projet.findMany({
+      orderBy: { titre: "asc" },
+      select: { id: true, titre: true },
+    }),
+    prisma.produit.findMany({
+      where: { actif: true },
+      orderBy: { nom: "asc" },
+      select: {
+        id: true,
+        nom: true,
+        reference: true,
+        prixHt: true,
+        tauxTva: true,
+        unite: true,
+      },
+    }),
+  ]);
 
   return (
     <div>
@@ -30,8 +48,15 @@ export default async function NouveauDevis() {
           </Link>
         </div>
       ) : (
-        <section className="mt-6 max-w-lg rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-          <FormulaireDevis clients={clients} />
+        <section className="mt-6 max-w-4xl rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+          <FormulaireDevis
+            clients={clients}
+            projets={projets}
+            produits={produits.map((p) => ({
+              ...p,
+              prixHt: Number(p.prixHt),
+            }))}
+          />
         </section>
       )}
     </div>

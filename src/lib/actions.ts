@@ -5,6 +5,14 @@ import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { calculerReferenceStructuree } from "@/lib/reference-structuree";
+import {
+  calculerTotaux,
+  prixVenteLigne,
+  totalLigne,
+  ligneSansPrixEtQuantite,
+  type LigneSaisie,
+  type TypeLigne,
+} from "@/lib/lignes";
 
 export type EtatFormulaire = { erreur?: string };
 
@@ -20,8 +28,17 @@ function nombre(formData: FormData, cle: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-function arrondir2(n: number): number {
-  return Math.round(n * 100) / 100;
+function dateDuJour(plusJours = 0): Date {
+  const d = new Date();
+  d.setDate(d.getDate() + plusJours);
+  return d;
+}
+
+function dateFormulaire(formData: FormData, cle: string): Date | null {
+  const brut = texte(formData, cle);
+  if (!brut) return null;
+  const d = new Date(`${brut}T00:00:00`);
+  return Number.isNaN(d.getTime()) ? null : d;
 }
 
 function decimal2(n: number): Prisma.Decimal {
@@ -33,9 +50,129 @@ function numeroAnnuel(prefixe: string, id: number): string {
   return `${prefixe}-${annee}-${String(id).padStart(4, "0")}`;
 }
 
-function totaux(totalHt: number, tauxTva: number) {
-  const totalTva = arrondir2((totalHt * tauxTva) / 100);
-  return { totalTva, totalTtc: arrondir2(totalHt + totalTva) };
+const TYPES_LIGNE = [
+  "FOURNITURE",
+  "MAIN_OEUVRE",
+  "SOUS_TRAITANCE",
+  "TEXTE",
+  "SECTION",
+] as const;
+
+/** Lignes envoyées par l'éditeur (champ caché JSON « lignes »). */
+function lignesDuFormulaire(formData: FormData): LigneSaisie[] | null {
+  const brut = texte(formData, "lignes");
+  if (!brut) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(brut);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed)) return null;
+  const lignes: LigneSaisie[] = [];
+  for (const entree of parsed) {
+    if (typeof entree !== "object" || entree === null) return null;
+    const e = entree as Record<string, unknown>;
+    const type = typeof e.type === "string" ? e.type : "";
+    if (!(TYPES_LIGNE as readonly string[]).includes(type)) return null;
+    const tauxTva = Number(e.tauxTva);
+    lignes.push({
+      type: type as TypeLigne,
+      designation: typeof e.designation === "string" ? e.designation.trim() : "",
+      description:
+        typeof e.description === "string" && e.description.trim()
+          ? e.description.trim()
+          : null,
+      quantite: nombreOuNull(e.quantite),
+      unite:
+        typeof e.unite === "string" && e.unite.trim()
+          ? e.unite.trim()
+          : null,
+      prixAchatHt: nombreOuNull(e.prixAchatHt),
+      marge: nombreOuNull(e.marge),
+      prixVenteHt: nombreOuNull(e.prixVenteHt),
+      remise: nombreOuNull(e.remise) ?? 0,
+      tauxTva: tauxTva === 6 ? 6 : 21,
+      produitId:
+        typeof e.produitId === "number" && Number.isInteger(e.produitId)
+          ? e.produitId
+          : null,
+    });
+  }
+  return lignes;
+}
+
+function nombreOuNull(valeur: unknown): number | null {
+  if (typeof valeur === "number" && Number.isFinite(valeur)) return valeur;
+  if (typeof valeur === "string" && valeur.trim() !== "") {
+    const n = Number(valeur.replace(",", "."));
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+/** Erreur de validation des lignes, ou null si elles sont valides. */
+function validerLignes(lignes: LigneSaisie[]): string | null {
+  for (let i = 0; i < lignes.length; i++) {
+    const ligne = lignes[i];
+    const rang = i + 1;
+    if (!ligne.designation) {
+      return `Ligne ${rang} : la désignation est obligatoire.`;
+    }
+    if (ligneSansPrixEtQuantite(ligne.type)) continue;
+    if (!ligne.quantite || ligne.quantite <= 0) {
+      return `Ligne ${rang} : la quantité doit être supérieure à 0.`;
+    }
+    if (prixVenteLigne(ligne) <= 0) {
+      return `Ligne ${rang} : indiquez un prix d'achat ou un prix de vente HT.`;
+    }
+    if ((ligne.remise ?? 0) < 0 || (ligne.remise ?? 0) > 100) {
+      return `Ligne ${rang} : la remise doit être entre 0 et 100 %.`;
+    }
+  }
+  return null;
+}
+
+function donneesLigne(
+  ligne: LigneSaisie,
+  ordre: number,
+): {
+  type: TypeLigne;
+  designation: string;
+  description: string | null;
+  quantite: Prisma.Decimal | null;
+  unite: string | null;
+  prixAchatHt: Prisma.Decimal | null;
+  marge: Prisma.Decimal | null;
+  prixVenteHt: Prisma.Decimal | null;
+  remise: Prisma.Decimal;
+  tauxTva: number;
+  totalHt: Prisma.Decimal;
+  ordre: number;
+  produitId: number | null;
+} {
+  const sansPrix = ligneSansPrixEtQuantite(ligne.type);
+  return {
+    type: ligne.type,
+    designation: ligne.designation,
+    description: ligne.description ?? null,
+    quantite: sansPrix ? null : decimal2(ligne.quantite ?? 0),
+    unite: sansPrix ? null : (ligne.unite ?? null),
+    prixAchatHt:
+      sansPrix || ligne.prixAchatHt === null || ligne.prixAchatHt === undefined
+        ? null
+        : decimal2(ligne.prixAchatHt),
+    marge:
+      sansPrix || ligne.marge === null || ligne.marge === undefined
+        ? null
+        : decimal2(ligne.marge),
+    prixVenteHt: sansPrix ? null : decimal2(prixVenteLigne(ligne)),
+    remise: decimal2(ligne.remise ?? 0),
+    tauxTva: ligne.tauxTva,
+    totalHt: decimal2(totalLigne(ligne)),
+    ordre,
+    produitId: ligne.produitId ?? null,
+  };
 }
 
 // ---------------- Clients ----------------
@@ -129,33 +266,71 @@ export async function creerDevis(
   formData: FormData,
 ): Promise<EtatFormulaire> {
   const clientId = Number(texte(formData, "clientId"));
+  const projetId = Number(texte(formData, "projetId"));
   const tauxTva = Number(texte(formData, "tauxTva"));
-  const totalHt = nombre(formData, "totalHt");
-  const dateValiditeBrute = texte(formData, "dateValidite");
+  const finaliser = texte(formData, "finalisation") === "finaliser";
   if (!Number.isInteger(clientId) || clientId <= 0) {
     return { erreur: "Choisissez un client." };
   }
   if (tauxTva !== 6 && tauxTva !== 21) {
     return { erreur: "Taux de TVA invalide (6 ou 21 %)." };
   }
-  if (totalHt === null || totalHt <= 0) {
-    return { erreur: "Le total HT doit être un montant positif." };
+  const lignes = lignesDuFormulaire(formData);
+  if (lignes === null) {
+    return { erreur: "Les lignes du devis sont illisibles. Réessayez." };
   }
-  const { totalTva, totalTtc } = totaux(totalHt, tauxTva);
-  const dateValidite = dateValiditeBrute
-    ? new Date(`${dateValiditeBrute}T00:00:00`)
-    : null;
+  const erreurLignes = validerLignes(lignes);
+  if (erreurLignes) return { erreur: erreurLignes };
+  // Totaux calculés automatiquement à partir des lignes (jamais saisis).
+  const totaux = calculerTotaux(lignes);
+  const dateEmission = dateFormulaire(formData, "dateEmission") ?? dateDuJour();
+  // Validité par défaut : 7 jours (comme Costructor).
+  const dateValidite =
+    dateFormulaire(formData, "dateValidite") ??
+    new Date(dateEmission.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const dureeEstimee = nombre(formData, "dureeEstimee");
+  const dureeUnite = texte(formData, "dureeUnite");
+  const acompte = nombre(formData, "acompte");
+  if (dureeEstimee !== null && dureeEstimee <= 0) {
+    return { erreur: "La durée estimée doit être supérieure à 0." };
+  }
+  if (acompte !== null && acompte < 0) {
+    return { erreur: "L'acompte ne peut pas être négatif." };
+  }
+  if (acompte !== null && acompte > totaux.totalTtc) {
+    return { erreur: "L'acompte ne peut pas dépasser le total TTC." };
+  }
   try {
     const devis = await prisma.$transaction(async (tx) => {
       const cree = await tx.devis.create({
         data: {
           numero: "TEMP",
           clientId,
+          projetId:
+            Number.isInteger(projetId) && projetId > 0 ? projetId : null,
+          statut: finaliser ? "ENVOYE" : "BROUILLON",
           tauxTva,
-          totalHt: decimal2(totalHt),
-          totalTva: decimal2(totalTva),
-          totalTtc: decimal2(totalTtc),
+          totalHt: decimal2(totaux.totalHt),
+          totalTva: decimal2(totaux.totalTva),
+          totalTtc: decimal2(totaux.totalTtc),
+          adresseTravaux: texte(formData, "adresseTravaux") || null,
+          intituleChantier: texte(formData, "intituleChantier") || null,
+          dateEmission,
           dateValidite,
+          visitePrealable: texte(formData, "visitePrealable") === "oui",
+          debutTravaux: dateFormulaire(formData, "debutTravaux"),
+          dureeEstimee,
+          dureeUnite: ["HEURES", "JOURS", "SEMAINES", "MOIS"].includes(dureeUnite)
+            ? dureeUnite
+            : null,
+          acompte: acompte === null ? null : decimal2(acompte),
+          nomInterne: texte(formData, "nomInterne") || null,
+          notesBasPage: texte(formData, "notesBasPage") || null,
+          signatureElectronique:
+            texte(formData, "signatureElectronique") === "oui",
+          lignes: {
+            create: lignes.map((ligne, i) => donneesLigne(ligne, i)),
+          },
         },
       });
       return tx.devis.update({
@@ -167,12 +342,21 @@ export async function creerDevis(
     redirect(`/devis/${devis.id}`);
   } catch {
     return {
-      erreur: "Impossible d'enregistrer ce devis. Vérifiez le client choisi.",
+      erreur:
+        "Impossible d'enregistrer ce devis. Vérifiez le client et le projet choisis.",
     };
   }
 }
 
-const STATUTS_DEVIS = ["BROUILLON", "ENVOYE", "ACCEPTE", "REFUSE", "EXPIRE"];
+const STATUTS_DEVIS = [
+  "BROUILLON",
+  "ENVOYE",
+  "ACCEPTE",
+  "A_FACTURER",
+  "FACTURE",
+  "REFUSE",
+  "EXPIRE",
+];
 
 export async function modifierStatutDevis(formData: FormData): Promise<void> {
   const id = Number(texte(formData, "id"));
@@ -191,19 +375,51 @@ export async function convertirDevisEnFacture(
 ): Promise<void> {
   const id = Number(texte(formData, "id"));
   if (!Number.isInteger(id) || id <= 0) redirect("/devis");
-  const devis = await prisma.devis.findUnique({ where: { id } });
-  if (!devis || devis.statut !== "ACCEPTE") redirect(`/devis/${id}`);
+  const devis = await prisma.devis.findUnique({
+    where: { id },
+    include: { lignes: { orderBy: { ordre: "asc" } } },
+  });
+  // La facturation est possible depuis un devis envoyé, accepté ou à
+  // facturer : le devis est alors automatiquement considéré comme Accepté.
+  if (!devis || !["ENVOYE", "ACCEPTE", "A_FACTURER"].includes(devis.statut)) {
+    redirect(`/devis/${id}`);
+  }
   const facture = await prisma.$transaction(async (tx) => {
     const creee = await tx.facture.create({
       data: {
         numero: "TEMP",
         clientId: devis.clientId,
         projetId: devis.projetId,
+        devisId: devis.id,
         tauxTva: devis.tauxTva,
         totalHt: devis.totalHt,
         totalTva: devis.totalTva,
         totalTtc: devis.totalTtc,
+        // Échéance « À réception » par défaut (dateEcheance null).
+        dateEcheance: null,
+        datePrestation: devis.debutTravaux,
+        lignes: {
+          create: devis.lignes.map((ligne, i) => ({
+            type: ligne.type,
+            designation: ligne.designation,
+            description: ligne.description,
+            quantite: ligne.quantite,
+            unite: ligne.unite,
+            prixAchatHt: ligne.prixAchatHt,
+            marge: ligne.marge,
+            prixVenteHt: ligne.prixVenteHt,
+            remise: ligne.remise,
+            tauxTva: ligne.tauxTva,
+            totalHt: ligne.totalHt,
+            ordre: i,
+            produitId: ligne.produitId,
+          })),
+        },
       },
+    });
+    await tx.devis.update({
+      where: { id: devis.id },
+      data: { statut: "FACTURE" },
     });
     return tx.facture.update({
       where: { id: creee.id },
@@ -240,33 +456,56 @@ export async function creerFacture(
   formData: FormData,
 ): Promise<EtatFormulaire> {
   const clientId = Number(texte(formData, "clientId"));
+  const projetId = Number(texte(formData, "projetId"));
+  const devisId = Number(texte(formData, "devisId"));
   const tauxTva = Number(texte(formData, "tauxTva"));
-  const totalHt = nombre(formData, "totalHt");
-  const dateEcheanceBrute = texte(formData, "dateEcheance");
   if (!Number.isInteger(clientId) || clientId <= 0) {
     return { erreur: "Choisissez un client." };
   }
   if (tauxTva !== 6 && tauxTva !== 21) {
     return { erreur: "Taux de TVA invalide (6 ou 21 %)." };
   }
-  if (totalHt === null || totalHt <= 0) {
-    return { erreur: "Le total HT doit être un montant positif." };
+  const lignes = lignesDuFormulaire(formData);
+  if (lignes === null) {
+    return { erreur: "Les lignes de la facture sont illisibles. Réessayez." };
   }
-  const { totalTva, totalTtc } = totaux(totalHt, tauxTva);
-  const dateEcheance = dateEcheanceBrute
-    ? new Date(`${dateEcheanceBrute}T00:00:00`)
-    : null;
+  const erreurLignes = validerLignes(lignes);
+  if (erreurLignes) return { erreur: erreurLignes };
+  const totaux = calculerTotaux(lignes);
+  const dateEmission = dateFormulaire(formData, "dateEmission") ?? dateDuJour();
+  // Échéance « À réception » par défaut (dateEcheance null).
+  const aReception = texte(formData, "echeanceAReception") === "oui";
+  const dateEcheance = aReception
+    ? null
+    : dateFormulaire(formData, "dateEcheance");
+  const datePrestation = dateFormulaire(formData, "datePrestation");
   try {
     const facture = await prisma.$transaction(async (tx) => {
+      if (Number.isInteger(devisId) && devisId > 0) {
+        const devis = await tx.devis.findUnique({ where: { id: devisId } });
+        if (!devis || devis.clientId !== clientId) {
+          throw new Error("Devis lié invalide.");
+        }
+      }
       const creee = await tx.facture.create({
         data: {
           numero: "TEMP",
           clientId,
+          projetId:
+            Number.isInteger(projetId) && projetId > 0 ? projetId : null,
+          devisId:
+            Number.isInteger(devisId) && devisId > 0 ? devisId : null,
           tauxTva,
-          totalHt: decimal2(totalHt),
-          totalTva: decimal2(totalTva),
-          totalTtc: decimal2(totalTtc),
+          totalHt: decimal2(totaux.totalHt),
+          totalTva: decimal2(totaux.totalTva),
+          totalTtc: decimal2(totaux.totalTtc),
+          dateEmission,
           dateEcheance,
+          datePrestation,
+          numeroBonCommande: texte(formData, "numeroBonCommande") || null,
+          lignes: {
+            create: lignes.map((ligne, i) => donneesLigne(ligne, i)),
+          },
         },
       });
       return tx.facture.update({
@@ -282,12 +521,12 @@ export async function creerFacture(
   } catch {
     return {
       erreur:
-        "Impossible d'enregistrer cette facture. Vérifiez le client choisi.",
+        "Impossible d'enregistrer cette facture. Vérifiez le client et le devis lié.",
     };
   }
 }
 
-const STATUTS_FACTURE = ["BROUILLON", "ENVOYEE", "PAYEE", "EN_RETARD", "ANNULEE"];
+const STATUTS_FACTURE = ["BROUILLON", "ENVOYEE", "PAYEE", "EN RETARD", "ANNULEE"];
 
 export async function modifierStatutFacture(
   formData: FormData,

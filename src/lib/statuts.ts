@@ -3,6 +3,8 @@ export const LIBELLES_STATUT_DEVIS: Record<string, string> = {
   BROUILLON: "Brouillon",
   ENVOYE: "Envoyé",
   ACCEPTE: "Accepté",
+  A_FACTURER: "À facturer",
+  FACTURE: "Facturé",
   REFUSE: "Refusé",
   EXPIRE: "Expiré",
 };

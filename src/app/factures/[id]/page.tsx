@@ -3,15 +3,17 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { formatEuros, formatDate } from "@/lib/format";
 import { LIBELLES_STATUT_FACTURE } from "@/lib/statuts";
+import { calculerTotaux, type LigneSaisie } from "@/lib/lignes";
 import { modifierStatutFacture, supprimerFacture } from "@/lib/actions";
 import BoutonSupprimer from "@/app/bouton-supprimer";
+import TableauLignes from "@/app/tableau-lignes";
 
 export const dynamic = "force-dynamic";
 
 const ACTIONS_STATUT: { statut: string; libelle: string }[] = [
   { statut: "ENVOYEE", libelle: "Marquer envoyée" },
   { statut: "PAYEE", libelle: "Marquer payée" },
-  { statut: "EN_RETARD", libelle: "Marquer en retard" },
+  { statut: "EN RETARD", libelle: "Marquer en retard" },
   { statut: "ANNULEE", libelle: "Marquer annulée" },
 ];
 
@@ -24,9 +26,46 @@ export default async function FactureDetail({
   if (!Number.isInteger(id)) notFound();
   const facture = await prisma.facture.findUnique({
     where: { id },
-    include: { client: true },
+    include: {
+      client: true,
+      projet: true,
+      devis: true,
+      lignes: { orderBy: { ordre: "asc" } },
+      paiements: { orderBy: { datePaiement: "desc" } },
+    },
   });
   if (!facture) notFound();
+
+  // Totaux recalculés depuis les lignes quand il y en a ; sinon les
+  // totaux forfaitaires enregistrés avant les lignes sont conservés.
+  const totaux =
+    facture.lignes.length > 0
+      ? calculerTotaux(
+          facture.lignes.map(
+            (l): LigneSaisie => ({
+              type: l.type,
+              designation: l.designation,
+              description: l.description,
+              quantite: l.quantite === null ? null : Number(l.quantite),
+              unite: l.unite,
+              prixAchatHt:
+                l.prixAchatHt === null ? null : Number(l.prixAchatHt),
+              marge: l.marge === null ? null : Number(l.marge),
+              prixVenteHt:
+                l.prixVenteHt === null ? null : Number(l.prixVenteHt),
+              remise: Number(l.remise),
+              tauxTva: l.tauxTva,
+              produitId: l.produitId,
+            }),
+          ),
+        )
+      : {
+          totalHt: Number(facture.totalHt),
+          totalTva: Number(facture.totalTva),
+          totalTtc: Number(facture.totalTtc),
+          htParTaux: { [facture.tauxTva]: Number(facture.totalHt) },
+          tvaParTaux: { [facture.tauxTva]: Number(facture.totalTva) },
+        };
 
   return (
     <div>
@@ -42,42 +81,61 @@ export default async function FactureDetail({
         </Link>{" "}
         · Statut :{" "}
         {LIBELLES_STATUT_FACTURE[facture.statut] ?? facture.statut}
+        {facture.devis && (
+          <>
+            {" "}· Devis lié :{" "}
+            <Link
+              href={`/devis/${facture.devis.id}`}
+              className="font-medium text-marine-700 underline"
+            >
+              {facture.devis.numero}
+            </Link>
+          </>
+        )}
       </p>
 
       <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
         <dl className="grid gap-3 sm:grid-cols-2">
           <div>
-            <dt className="text-xs font-medium text-slate-500">Total HT</dt>
-            <dd className="text-lg font-semibold text-marine-700">
-              {formatEuros(facture.totalHt)}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium text-slate-500">
-              TVA ({facture.tauxTva} %)
-            </dt>
-            <dd className="text-lg font-semibold text-marine-700">
-              {formatEuros(facture.totalTva)}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium text-slate-500">Total TTC</dt>
-            <dd className="text-lg font-semibold text-marine-700">
-              {formatEuros(facture.totalTtc)}
-            </dd>
-          </div>
-          <div>
             <dt className="text-xs font-medium text-slate-500">Émise le</dt>
-            <dd className="text-lg font-semibold text-marine-700">
+            <dd className="font-medium text-marine-700">
               {formatDate(facture.dateEmission)}
             </dd>
           </div>
           <div>
-            <dt className="text-xs font-medium text-slate-500">Échéance</dt>
-            <dd className="text-lg font-semibold text-marine-700">
-              {formatDate(facture.dateEcheance)}
+            <dt className="text-xs font-medium text-slate-500">
+              Échéance de paiement
+            </dt>
+            <dd className="font-medium text-marine-700">
+              {facture.dateEcheance
+                ? formatDate(facture.dateEcheance)
+                : "À réception"}
             </dd>
           </div>
+          <div>
+            <dt className="text-xs font-medium text-slate-500">
+              Date de la prestation
+            </dt>
+            <dd className="font-medium text-marine-700">
+              {formatDate(facture.datePrestation)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs font-medium text-slate-500">
+              N° de bon de commande
+            </dt>
+            <dd className="font-medium text-marine-700">
+              {facture.numeroBonCommande ?? "—"}
+            </dd>
+          </div>
+          {facture.projet && (
+            <div>
+              <dt className="text-xs font-medium text-slate-500">Chantier / projet</dt>
+              <dd className="font-medium text-marine-700">
+                {facture.projet.titre}
+              </dd>
+            </div>
+          )}
         </dl>
         {facture.referenceStructuree && (
           <div className="mt-4 rounded bg-soleil-50 p-3">
@@ -89,6 +147,72 @@ export default async function FactureDetail({
             </p>
           </div>
         )}
+      </section>
+
+      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="font-semibold text-marine-700">Lignes de la facture</h2>
+        <div className="mt-3">
+          <TableauLignes lignes={facture.lignes} />
+        </div>
+        <dl className="mt-4 space-y-1 border-t border-slate-100 pt-3 text-sm">
+          {Object.entries(totaux.htParTaux).map(([taux, ht]) => (
+            <div key={taux} className="flex justify-between gap-2">
+              <dt className="text-slate-600">
+                Total HT (TVA {taux} %) — TVA{" "}
+                {formatEuros(totaux.tvaParTaux[Number(taux)] ?? 0)}
+              </dt>
+              <dd className="font-medium text-marine-700">{formatEuros(ht)}</dd>
+            </div>
+          ))}
+          <div className="flex justify-between gap-2">
+            <dt className="text-slate-600">Total HT</dt>
+            <dd className="font-medium text-marine-700">
+              {formatEuros(totaux.totalHt)}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-2">
+            <dt className="text-slate-600">TVA</dt>
+            <dd className="font-medium text-marine-700">
+              {formatEuros(totaux.totalTva)}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-2">
+            <dt className="font-semibold text-slate-700">Total TTC</dt>
+            <dd className="font-semibold text-marine-700">
+              {formatEuros(totaux.totalTtc)}
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="font-semibold text-marine-700">Paiements</h2>
+        {facture.paiements.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-500">
+            Aucun paiement enregistré pour cette facture.
+          </p>
+        ) : (
+          <ul className="mt-3 space-y-2 text-sm">
+            {facture.paiements.map((p) => (
+              <li
+                key={p.id}
+                className="flex flex-wrap justify-between gap-2 border-b border-slate-100 pb-2"
+              >
+                <span className="text-slate-700">
+                  {formatDate(p.datePaiement)}
+                  {p.methode ? ` — mode de paiement : ${p.methode}` : ""}
+                  {p.reference ? ` (${p.reference})` : ""}
+                </span>
+                <span className="font-semibold text-marine-700">
+                  {formatEuros(p.montant)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-2 text-xs text-slate-500">
+          Le suivi des paiements et les relances arrivent en phase 2.
+        </p>
       </section>
 
       <section className="mt-6">
@@ -109,9 +233,6 @@ export default async function FactureDetail({
             </form>
           ))}
         </div>
-        <p className="mt-2 text-xs text-slate-500">
-          Le suivi des paiements et les relances arrivent en phase 2.
-        </p>
       </section>
 
       <BoutonSupprimer
