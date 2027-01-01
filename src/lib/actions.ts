@@ -1118,6 +1118,56 @@ export async function supprimerPaiement(formData: FormData): Promise<void> {
   redirect(`/factures/${paiement.factureId}`);
 }
 
+// ---------------- Relances ----------------
+
+const MOYENS_RELANCE = ["TELEPHONE", "EMAIL", "COURRIER"];
+
+// Enregistre qu'une relance a été faite sur une facture impayée
+// (téléphone, e-mail ou courrier). Le formulaire peut demander un
+// retour vers /relances (champ caché « retour ») ; sinon on revient
+// sur le détail de la facture.
+export async function enregistrerRelance(
+  _etat: EtatFormulaire,
+  formData: FormData,
+): Promise<EtatFormulaire> {
+  const factureId = Number(texte(formData, "factureId"));
+  const moyen = texte(formData, "moyen");
+  if (!Number.isInteger(factureId) || factureId <= 0) {
+    return { erreur: "Facture invalide." };
+  }
+  if (!MOYENS_RELANCE.includes(moyen)) {
+    return { erreur: "Moyen de relance invalide." };
+  }
+  const dateRelance =
+    dateFormulaire(formData, "dateRelance") ?? new Date();
+  const commentaire = texte(formData, "commentaire") || null;
+  const retour = texte(formData, "retour");
+  const redirection =
+    retour.startsWith("/") && !retour.includes("://")
+      ? retour
+      : `/factures/${factureId}`;
+  try {
+    const facture = await prisma.facture.findUnique({
+      where: { id: factureId },
+      select: { id: true },
+    });
+    if (!facture) return { erreur: "Facture introuvable." };
+    await prisma.relance.create({
+      data: {
+        factureId,
+        dateRelance,
+        moyen: moyen as never,
+        commentaire,
+      },
+    });
+  } catch {
+    return { erreur: "Impossible d'enregistrer cette relance. Réessayez." };
+  }
+  revalidatePath(`/factures/${factureId}`);
+  revalidatePath("/relances");
+  redirect(redirection);
+}
+
 // ---------------- Factures ----------------
 
 export async function creerFacture(

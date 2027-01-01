@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { formatEuros, formatDate } from "@/lib/format";
-import { LIBELLES_STATUT_FACTURE } from "@/lib/statuts";
+import { LIBELLES_STATUT_FACTURE, LIBELLES_MOYEN_RELANCE } from "@/lib/statuts";
 import { calculerTotaux, type LigneSaisie } from "@/lib/lignes";
 import {
   resteAPayerFacture,
@@ -21,6 +21,7 @@ import BoutonSupprimer from "@/app/bouton-supprimer";
 import FormulaireAcompte from "@/app/formulaire-acompte";
 import FormulaireAvoir from "@/app/formulaire-avoir";
 import FormulairePaiement from "@/app/formulaire-paiement";
+import FormulaireRelance from "@/app/formulaire-relance";
 import TableauLignes from "@/app/tableau-lignes";
 
 export const dynamic = "force-dynamic";
@@ -49,6 +50,7 @@ export default async function FactureDetail({
       paiements: { orderBy: { datePaiement: "desc" } },
       acomptes: { orderBy: { dateVersement: "desc" } },
       avoirs: { orderBy: { dateEmission: "desc" } },
+      relances: { orderBy: { dateRelance: "desc" } },
     },
   });
   if (!facture) notFound();
@@ -364,6 +366,29 @@ export default async function FactureDetail({
           </ul>
         )}
         <FormulairePaiement factureId={facture.id} plafond={resteAPayer} />
+      </section>
+
+      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="font-semibold text-marine-700">Relances</h2>
+        {facture.relances.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-500">
+            Aucune relance faite pour cette facture.
+          </p>
+        ) : (
+          <ul className="mt-3 space-y-2 text-sm">
+            {facture.relances.map((r) => (
+              <li
+                key={r.id}
+                className="border-b border-slate-100 pb-2 text-slate-700"
+              >
+                {formatDate(r.dateRelance)} —{" "}
+                {LIBELLES_MOYEN_RELANCE[r.moyen] ?? r.moyen}
+                {r.commentaire ? ` — ${r.commentaire}` : ""}
+              </li>
+            ))}
+          </ul>
+        )}
+        <FormulaireRelance factureId={facture.id} />
       </section>
 
       <section className="mt-6">
