@@ -1168,6 +1168,143 @@ export async function enregistrerRelance(
   redirect(redirection);
 }
 
+// ---------------- Catalogue (produits) ----------------
+
+type ProduitSaisi =
+  | { erreur: string }
+  | {
+      nom: string;
+      reference: string | null;
+      description: string | null;
+      prixHt: number;
+      tauxTva: number;
+      unite: string;
+      actif: boolean;
+    };
+
+function produitDuFormulaire(formData: FormData): ProduitSaisi {
+  const nom = texte(formData, "nom");
+  if (!nom) return { erreur: "Le nom est obligatoire." };
+  const prixHt = nombre(formData, "prixHt");
+  if (prixHt === null || prixHt < 0) {
+    return { erreur: "Le prix HT doit être supérieur ou égal à 0." };
+  }
+  const tauxTva = Number(texte(formData, "tauxTva"));
+  if (tauxTva !== 6 && tauxTva !== 21) {
+    return { erreur: "Taux de TVA invalide (6 ou 21 %)." };
+  }
+  return {
+    nom,
+    reference: texte(formData, "reference") || null,
+    description: texte(formData, "description") || null,
+    prixHt,
+    tauxTva,
+    unite: texte(formData, "unite") || "pièce",
+    actif: texte(formData, "actif") === "oui",
+  };
+}
+
+function erreurProduit(e: unknown): EtatFormulaire {
+  if (
+    e instanceof Prisma.PrismaClientKnownRequestError &&
+    e.code === "P2002"
+  ) {
+    return { erreur: "Cette référence existe déjà au catalogue." };
+  }
+  return { erreur: "Impossible d'enregistrer ce produit. Réessayez." };
+}
+
+export async function creerProduit(
+  _etat: EtatFormulaire,
+  formData: FormData,
+): Promise<EtatFormulaire> {
+  const saisi = produitDuFormulaire(formData);
+  if ("erreur" in saisi) return { erreur: saisi.erreur };
+  try {
+    await prisma.produit.create({
+      data: {
+        nom: saisi.nom,
+        reference: saisi.reference,
+        description: saisi.description,
+        prixHt: decimal2(saisi.prixHt),
+        tauxTva: saisi.tauxTva,
+        unite: saisi.unite,
+        actif: saisi.actif,
+      },
+    });
+  } catch (e) {
+    return erreurProduit(e);
+  }
+  revalidatePath("/catalogue");
+  redirect("/catalogue");
+}
+
+export async function modifierProduit(
+  _etat: EtatFormulaire,
+  formData: FormData,
+): Promise<EtatFormulaire> {
+  const id = Number(texte(formData, "id"));
+  if (!Number.isInteger(id) || id <= 0) return { erreur: "Produit invalide." };
+  const saisi = produitDuFormulaire(formData);
+  if ("erreur" in saisi) return { erreur: saisi.erreur };
+  try {
+    await prisma.produit.update({
+      where: { id },
+      data: {
+        nom: saisi.nom,
+        reference: saisi.reference,
+        description: saisi.description,
+        prixHt: decimal2(saisi.prixHt),
+        tauxTva: saisi.tauxTva,
+        unite: saisi.unite,
+        actif: saisi.actif,
+      },
+    });
+  } catch (e) {
+    return erreurProduit(e);
+  }
+  revalidatePath("/catalogue");
+  revalidatePath(`/catalogue/${id}`);
+  redirect("/catalogue");
+}
+
+export async function supprimerProduit(
+  _etat: EtatFormulaire,
+  formData: FormData,
+): Promise<EtatFormulaire> {
+  const id = Number(texte(formData, "id"));
+  if (!Number.isInteger(id) || id <= 0) return { erreur: "Produit invalide." };
+  try {
+    // Les lignes liées ont onDelete: SetNull : le produit disparaît
+    // des lignes sans les supprimer. Préférer la bascule actif/inactif
+    // quand le produit a déjà servi.
+    await prisma.produit.delete({ where: { id } });
+  } catch {
+    return { erreur: "Impossible de supprimer ce produit. Réessayez." };
+  }
+  revalidatePath("/catalogue");
+  redirect("/catalogue");
+}
+
+// Bascule actif / inactif : un produit inactif n'est plus proposé
+// dans l'éditeur de lignes des devis et factures.
+export async function basculerProduitActif(
+  formData: FormData,
+): Promise<void> {
+  const id = Number(texte(formData, "id"));
+  if (!Number.isInteger(id) || id <= 0) return;
+  const produit = await prisma.produit.findUnique({
+    where: { id },
+    select: { actif: true },
+  });
+  if (!produit) return;
+  await prisma.produit
+    .update({ where: { id }, data: { actif: !produit.actif } })
+    .catch(() => undefined);
+  revalidatePath("/catalogue");
+  redirect("/catalogue");
+}
+
 // ---------------- Factures ----------------
 
 export async function creerFacture(

@@ -15,6 +15,7 @@ const navigation = [
   { href: "/devis", label: "Devis" },
   { href: "/factures", label: "Factures" },
   { href: "/relances", label: "Relances" },
+  { href: "/catalogue", label: "Catalogue" },
   { href: "/parametres", label: "Paramètres" },
 ];
 
