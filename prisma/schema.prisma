@@ -37,6 +37,7 @@ enum StatutFacture {
   BROUILLON
   ENVOYEE
   PAYEE
+  PARTIELLEMENT_PAYEE
   EN_RETARD
   ANNULEE
 }
@@ -47,6 +48,12 @@ enum TypeLigne {
   SOUS_TRAITANCE
   TEXTE
   SECTION
+}
+
+enum MoyenRelance {
+  TELEPHONE
+  EMAIL
+  COURRIER
 }
 
 model Client {
@@ -80,6 +87,7 @@ model Projet {
 
   devis    Devis[]
   factures Facture[]
+  situations Situation[]
 }
 
 model Devis {
@@ -114,6 +122,8 @@ model Devis {
 
   lignes   LigneDevis[]
   factures Facture[]    @relation("DevisFactures")
+  acomptes Acompte[]
+  situations Situation[]
 }
 
 model Facture {
@@ -142,6 +152,10 @@ model Facture {
 
   lignes    LigneFacture[]
   paiements Paiement[]
+  acomptes  Acompte[]
+  avoirs    Avoir[]
+  relances  Relance[]
+  situation Situation?
 }
 
 model LigneDevis {
@@ -213,6 +227,59 @@ model Paiement {
   methode      String? // virement, espèces, carte…
   reference    String?
   createdAt    DateTime @default(now())
+}
+
+// Versement effectif d'acompte. Le champ Devis.acompte reste le montant
+// convenu ; un devis ou une facture peut recevoir plusieurs versements.
+model Acompte {
+  id            Int      @id @default(autoincrement())
+  devisId       Int?
+  devis         Devis?   @relation(fields: [devisId], references: [id], onDelete: Cascade)
+  factureId     Int?
+  facture       Facture? @relation(fields: [factureId], references: [id], onDelete: Cascade)
+  montant       Decimal  @db.Decimal(10, 2)
+  dateVersement DateTime @default(now())
+  methode       String? // virement, espèces, carte, chèque…
+  reference     String?
+  createdAt     DateTime @default(now())
+}
+
+// Facture de situation : avancement cumulé, génère une facture normale
+// (paiements, avoirs, relances, UBL et référence structurée fonctionnent
+// sans doublon). Le montant est calculé au prorata du devis.
+model Situation {
+  id         Int      @id @default(autoincrement())
+  devisId    Int?
+  devis      Devis?   @relation(fields: [devisId], references: [id], onDelete: SetNull)
+  projetId   Int?
+  projet     Projet?  @relation(fields: [projetId], references: [id], onDelete: SetNull)
+  avancement Decimal  @db.Decimal(5, 2) // % cumulé (ex. 40, puis 70, puis 100)
+  factureId  Int      @unique
+  facture    Facture  @relation(fields: [factureId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+}
+
+// Avoir sur une facture : réduit le montant dû.
+model Avoir {
+  id           Int      @id @default(autoincrement())
+  numero       String   @unique // AVO-2027-0001 via numeroAnnuel("AVO", id)
+  factureId    Int
+  facture      Facture  @relation(fields: [factureId], references: [id], onDelete: Cascade)
+  dateEmission DateTime @default(now())
+  montant      Decimal  @db.Decimal(10, 2) // TTC
+  motif        String?
+  createdAt    DateTime @default(now())
+}
+
+// Relance faite sur une facture impayée (téléphone, e-mail, courrier).
+model Relance {
+  id          Int         @id @default(autoincrement())
+  factureId   Int
+  facture     Facture     @relation(fields: [factureId], references: [id], onDelete: Cascade)
+  dateRelance DateTime    @default(now())
+  moyen       MoyenRelance
+  commentaire String?
+  createdAt   DateTime    @default(now())
 }
 
 // Réglages internes (hash du code PIN, etc.). Aucune donnée client.

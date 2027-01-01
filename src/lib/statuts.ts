@@ -13,6 +13,14 @@ export const LIBELLES_STATUT_FACTURE: Record<string, string> = {
   BROUILLON: "Brouillon",
   ENVOYEE: "Envoyée",
   PAYEE: "Payée",
+  PARTIELLEMENT_PAYEE: "Partiellement payée",
   EN_RETARD: "En retard",
   ANNULEE: "Annulée",
+};
+
+export const LIBELLES_STATUT_PROJET: Record<string, string> = {
+  EN_PREPARATION: "En préparation",
+  EN_COURS: "En cours",
+  TERMINE: "Terminé",
+  ANNULE: "Annulé",
 };
