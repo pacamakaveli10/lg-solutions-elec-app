@@ -6,6 +6,7 @@ import { LIBELLES_STATUT_PROJET } from "@/lib/statuts";
 import { LIBELLES_STATUT_DEVIS, LIBELLES_STATUT_FACTURE } from "@/lib/statuts";
 import { supprimerProjet } from "@/lib/actions";
 import BoutonSupprimer from "@/app/bouton-supprimer";
+import FormulaireSituation from "@/app/formulaire-situation";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,10 @@ export default async function ProjetDetail({
     (somme, s) => somme + Number(s.facture.totalTtc),
     0,
   );
+  const avancementPrecedentProjet =
+    projet.situations.length > 0
+      ? Math.max(...projet.situations.map((s) => Number(s.avancement)))
+      : 0;
 
   return (
     <div>
@@ -197,6 +202,11 @@ export default async function ProjetDetail({
             ))}
           </ul>
         )}
+        <FormulaireSituation
+          projetId={projet.id}
+          avancementPrecedent={avancementPrecedentProjet}
+          numeroSituation={projet.situations.length + 1}
+        />
       </section>
 
       <BoutonSupprimer

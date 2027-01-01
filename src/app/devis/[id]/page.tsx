@@ -16,6 +16,7 @@ import {
 } from "@/lib/actions";
 import BoutonSupprimer from "@/app/bouton-supprimer";
 import FormulaireAcompte from "@/app/formulaire-acompte";
+import FormulaireSituation from "@/app/formulaire-situation";
 import BoutonFacturer from "../bouton-facturer";
 import TableauLignes from "@/app/tableau-lignes";
 
@@ -51,6 +52,10 @@ export default async function DevisDetail({
       lignes: { orderBy: { ordre: "asc" } },
       factures: { orderBy: { createdAt: "desc" } },
       acomptes: { orderBy: { dateVersement: "desc" } },
+      situations: {
+        orderBy: { createdAt: "asc" },
+        include: { facture: true },
+      },
     },
   });
   if (!devis) notFound();
@@ -96,6 +101,19 @@ export default async function DevisDetail({
         100,
     ) / 100,
   );
+  // Factures de situation : cumul facturé et reste à facturer.
+  const cumuleSituations = devis.situations.reduce(
+    (somme, s) => somme + Number(s.facture.totalTtc),
+    0,
+  );
+  const resteAFacturer = Math.max(
+    0,
+    Math.round((totaux.totalTtc - cumuleSituations) * 100) / 100,
+  );
+  const avancementPrecedent =
+    devis.situations.length > 0
+      ? Math.max(...devis.situations.map((s) => Number(s.avancement)))
+      : 0;
   const rentabilite =
     devis.lignes.length > 0 ? calculerRentabilite(lignesSaisies) : null;
   const peutFacturer = ["ENVOYE", "ACCEPTE", "A_FACTURER"].includes(
@@ -331,6 +349,70 @@ export default async function DevisDetail({
         <FormulaireAcompte
           devisId={devis.id}
           plafond={Math.max(0, totaux.totalTtc - totalVerse)}
+        />
+      </section>
+
+      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="font-semibold text-marine-700">
+          Factures de situation ({devis.situations.length})
+        </h2>
+        <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
+          <div>
+            <dt className="text-xs font-medium text-slate-500">
+              Cumul facturé en situations
+            </dt>
+            <dd className="font-semibold text-marine-700">
+              {formatEuros(cumuleSituations)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs font-medium text-slate-500">
+              Reste à facturer
+            </dt>
+            <dd className="font-semibold text-marine-700">
+              {formatEuros(resteAFacturer)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs font-medium text-slate-500">
+              Avancement facturé
+            </dt>
+            <dd className="font-semibold text-marine-700">
+              {avancementPrecedent} %
+            </dd>
+          </div>
+        </dl>
+        {devis.situations.length > 0 && (
+          <ul className="mt-3 space-y-2 text-sm">
+            {devis.situations.map((s, index) => (
+              <li
+                key={s.id}
+                className="flex flex-wrap justify-between gap-2 border-b border-slate-100 pb-2"
+              >
+                <span className="text-slate-700">
+                  Situation n° {index + 1} — avancement{" "}
+                  {Number(s.avancement)} %
+                </span>
+                <span>
+                  <Link
+                    href={`/factures/${s.factureId}`}
+                    className="font-medium text-marine-700 underline"
+                  >
+                    {s.facture.numero}
+                  </Link>{" "}
+                  · {formatEuros(s.facture.totalTtc)} TTC
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <FormulaireSituation
+          devisId={devis.id}
+          projetId={devis.projetId ?? undefined}
+          avancementPrecedent={avancementPrecedent}
+          totalHtDevis={totaux.totalHt}
+          tauxTvaDevis={devis.tauxTva}
+          numeroSituation={devis.situations.length + 1}
         />
       </section>
 

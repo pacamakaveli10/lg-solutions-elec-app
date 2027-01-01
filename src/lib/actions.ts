@@ -452,6 +452,180 @@ function formatMontantPlafond(montant: unknown): string {
 }
 
 
+// ---------------- Factures de situation ----------------
+
+// Une situation génère une facture normale (donc paiements, avoirs,
+// relances, UBL et référence structurée fonctionnent sans doublon).
+// L'avancement saisi est cumulé (ex. 40 %, puis 70 %, puis 100 %) ;
+// le montant facturé correspond à la tranche depuis la situation précédente.
+export async function creerSituation(
+  _etat: EtatFormulaire,
+  formData: FormData,
+): Promise<EtatFormulaire> {
+  const devisId = Number(texte(formData, "devisId"));
+  const projetId = Number(texte(formData, "projetId"));
+  const avancement = nombre(formData, "avancement");
+  const aDevis = Number.isInteger(devisId) && devisId > 0;
+  const aProjet = Number.isInteger(projetId) && projetId > 0;
+  if (!aDevis && !aProjet) {
+    return { erreur: "Choisissez un devis ou un projet." };
+  }
+  if (avancement === null || avancement <= 0 || avancement > 100) {
+    return {
+      erreur: "L'avancement cumulé doit être entre 0 et 100 %.",
+    };
+  }
+  try {
+    let clientId: number;
+    let tauxTva: number;
+    let montantHt: number;
+    let precedent = 0;
+    let numeroSituation = 1;
+    if (aDevis) {
+      const devis = await prisma.devis.findUnique({
+        where: { id: devisId },
+        include: {
+          lignes: { orderBy: { ordre: "asc" } },
+          situations: { orderBy: { avancement: "desc" }, take: 1 },
+        },
+      });
+      if (!devis) return { erreur: "Devis introuvable." };
+      clientId = devis.clientId;
+      tauxTva = devis.tauxTva;
+      precedent =
+        devis.situations.length > 0
+          ? Number(devis.situations[0].avancement)
+          : 0;
+      numeroSituation =
+        (await prisma.situation.count({ where: { devisId } })) + 1;
+      // Total HT recalculé depuis les lignes quand il y en a.
+      const totalHtDevis =
+        devis.lignes.length > 0
+          ? calculerTotaux(
+              devis.lignes.map(
+                (l): LigneSaisie => ({
+                  type: l.type,
+                  designation: l.designation,
+                  description: l.description,
+                  quantite: l.quantite === null ? null : Number(l.quantite),
+                  unite: l.unite,
+                  prixAchatHt:
+                    l.prixAchatHt === null ? null : Number(l.prixAchatHt),
+                  marge: l.marge === null ? null : Number(l.marge),
+                  prixVenteHt:
+                    l.prixVenteHt === null ? null : Number(l.prixVenteHt),
+                  remise: Number(l.remise),
+                  tauxTva: l.tauxTva,
+                  produitId: l.produitId,
+                }),
+              ),
+            ).totalHt
+          : Number(devis.totalHt);
+      montantHt = arrondir2(
+        (totalHtDevis * (avancement - precedent)) / 100,
+      );
+    } else {
+      const projet = await prisma.projet.findUnique({
+        where: { id: projetId },
+        include: {
+          situations: { orderBy: { avancement: "desc" }, take: 1 },
+        },
+      });
+      if (!projet) return { erreur: "Projet introuvable." };
+      clientId = projet.clientId;
+      const tauxSaisi = Number(texte(formData, "tauxTva"));
+      tauxTva = tauxSaisi === 6 ? 6 : 21;
+      precedent =
+        projet.situations.length > 0
+          ? Number(projet.situations[0].avancement)
+          : 0;
+      numeroSituation =
+        (await prisma.situation.count({ where: { projetId } })) + 1;
+      const montantSaisi = nombre(formData, "montantHt");
+      if (montantSaisi === null || montantSaisi <= 0) {
+        return {
+          erreur:
+            "Indiquez le montant HT de cette situation (sans devis lié).",
+        };
+      }
+      montantHt = arrondir2(montantSaisi);
+    }
+    if (avancement <= precedent) {
+      return {
+        erreur: `L'avancement doit dépasser ${precedent} % (dernière situation).`,
+      };
+    }
+    if (montantHt <= 0) {
+      return { erreur: "Le montant HT de cette situation est nul." };
+    }
+    const tranche = arrondir2(avancement - precedent);
+    const montantTva = arrondir2((montantHt * tauxTva) / 100);
+    const totalTtc = arrondir2(montantHt + montantTva);
+    const lignesSituation: LigneSaisie[] = [
+      {
+        type: "SECTION",
+        designation: `Situation n° ${numeroSituation} — avancement ${avancement} %`,
+        tauxTva,
+      },
+      {
+        type: "FOURNITURE",
+        designation: `Travaux — avancement ${avancement} % (tranche ${tranche} %)`,
+        quantite: 1,
+        unite: "forfait",
+        prixVenteHt: montantHt,
+        remise: 0,
+        tauxTva,
+      },
+    ];
+    const facture = await prisma.$transaction(async (tx) => {
+      const creee = await tx.facture.create({
+        data: {
+          numero: "TEMP",
+          clientId,
+          projetId: aProjet ? projetId : null,
+          devisId: aDevis ? devisId : null,
+          tauxTva,
+          totalHt: decimal2(montantHt),
+          totalTva: decimal2(montantTva),
+          totalTtc: decimal2(totalTtc),
+          dateEcheance: null,
+          lignes: {
+            create: lignesSituation.map((ligne, i) =>
+              donneesLigne(ligne, i),
+            ),
+          },
+        },
+      });
+      const factureFinale = await tx.facture.update({
+        where: { id: creee.id },
+        data: {
+          numero: numeroAnnuel("FAC", creee.id),
+          referenceStructuree: calculerReferenceStructuree(creee.id),
+        },
+      });
+      await tx.situation.create({
+        data: {
+          devisId: aDevis ? devisId : null,
+          projetId: aProjet ? projetId : null,
+          avancement: decimal2(avancement),
+          factureId: factureFinale.id,
+        },
+      });
+      return factureFinale;
+    });
+    revalidatePath("/factures");
+    if (aDevis) revalidatePath(`/devis/${devisId}`);
+    if (aProjet) revalidatePath(`/projets/${projetId}`);
+    redirect(`/factures/${facture.id}`);
+  } catch {
+    return {
+      erreur:
+        "Impossible de créer cette facture de situation. Réessayez.",
+    };
+  }
+}
+
+
 // ---------------- Devis ----------------
 
 export async function creerDevis(
