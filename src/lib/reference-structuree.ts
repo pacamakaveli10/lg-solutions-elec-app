@@ -6,9 +6,9 @@
 export function calculerReferenceStructuree(
   numeroFacture: number,
 ): string {
-  const base = BigInt(1_000_000_000 + numeroFacture);
-  const reste = base % 97n;
-  const controle = reste === 0n ? 97n : 97n - reste;
-  const douze = `${base}${controle.toString().padStart(2, "0")}`;
+  const base = 1_000_000_000 + numeroFacture;
+  const reste = base % 97;
+  const controle = reste === 0 ? 97 : 97 - reste;
+  const douze = `${base}${String(controle).padStart(2, "0")}`;
   return `+++${douze.slice(0, 3)}/${douze.slice(3, 7)}/${douze.slice(7, 12)}+++`;
 }
