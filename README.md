@@ -9,13 +9,14 @@ et export Peppol UBL.
 Ce dépôt est la reconstruction « en vrai code » de l'application. Le code
 appartient à LG Solutions Elec, fichier par fichier.
 
-## État — Phase 1 : le socle
+## État — Phase 1b : base branchée, PIN complet, CRUD
 
 - [x] Squelette Next.js (App Router) + TypeScript + Tailwind
 - [x] Schéma de base de données Postgres (Prisma)
 - [x] Page de connexion par code PIN (interface + logique minimale)
 - [x] Écrans de base : tableau de bord, clients, devis, factures
-- [ ] Phase 1b : authentification PIN complète, connexion à la base de données,
+- [x] Phase 1b : base Supabase branchée (migrations appliquées au build),
+      création du code PIN sur le site, limitation des tentatives en base,
       CRUD clients / devis / factures
 - [ ] Phase 2 : gestion complète (projets, acomptes, situations, avoirs,
       paiements, relances, catalogue, TVA, référence structurée, Peppol UBL)
@@ -32,42 +33,52 @@ la nouvelle version n'est pas vérifiée, phase par phase.
 ## Stack
 
 - **Next.js 14** (App Router) + **TypeScript** + **Tailwind CSS**
-- **Postgres** via **Prisma** (Supabase ou Neon — choix à faire en phase 1b)
+- **Postgres** via **Prisma** — **Supabase** (plan gratuit), relié au projet
+  Vercel par l'intégration Marketplace
 - **Vercel** pour l'hébergement et le déploiement automatique depuis GitHub
 - **Code PIN** : 4 à 8 chiffres, verrouillage 15 minutes après 5 codes faux,
   session de 12 heures (mêmes règles que l'application actuelle)
+
+## Base de données
+
+Les migrations Prisma sont appliquées automatiquement pendant le build
+Vercel (`prisma migrate deploy && next build`). La connexion passe par le
+pooler Supabase (`POSTGRES_PRISMA_URL`) pour l'application et par la
+connexion directe (`POSTGRES_URL_NON_POOLING`) pour les migrations — les deux
+variables sont posées par l'intégration Supabase sur Vercel.
 
 ## Démarrage en local
 
 ```bash
 npm install
 cp .env.example .env.local
-# Remplissez DATABASE_URL, PIN_HASH et SESSION_SECRET dans .env.local
+# Remplissez POSTGRES_PRISMA_URL et POSTGRES_URL_NON_POOLING dans .env.local
+# (tableau de bord Supabase : Project Settings > Database)
+# puis : npx prisma migrate deploy
 npm run dev
 ```
 
 ## Variables d'environnement
 
-| Variable         | Contenu                                                                 |
-| ---------------- | ----------------------------------------------------------------------- |
-| `DATABASE_URL`   | Chaîne de connexion Postgres                                            |
-| `PIN_HASH`       | Hash PBKDF2 du code PIN — voir « Code PIN » ci-dessous                  |
-| `SESSION_SECRET` | Chaîne aléatoire longue, signature des sessions                         |
+| Variable                  | Contenu                                                                 |
+| ------------------------- | ----------------------------------------------------------------------- |
+| `POSTGRES_PRISMA_URL`     | Chaîne de connexion Postgres via le pooler (client Prisma)              |
+| `POSTGRES_URL_NON_POOLING`| Chaîne de connexion directe (migrations)                                |
+| `PIN_HASH`                | Optionnel : hash PBKDF2 du code PIN (repli si aucun PIN en base)        |
+| `SESSION_SECRET`          | Chaîne aléatoire longue, signature des sessions                         |
 
 Sur Vercel : **Settings > Environment Variables**. Jamais dans le code.
 
 ## Code PIN
 
 Le code PIN est celui du propriétaire. Il n'est jamais demandé en discussion
-ni écrit dans le dépôt. Pour générer son hash :
+ni écrit dans le dépôt. À la première ouverture du site, la page de connexion
+propose de **créer le code PIN** (4 à 8 chiffres, saisi deux fois) : seul son
+hash PBKDF2 est conservé, en base (table `Setting`). Le code peut ensuite
+être changé dans **Paramètres** (code actuel demandé).
 
-```bash
-npm run generer-pin
-# puis : node scripts/generer-pin.mjs 1234
-```
-
-Copiez la valeur `PIN_HASH=...` affichée dans les variables d'environnement
-(Vercel ou `.env.local`). Le code PIN lui-même ne quitte jamais votre tête.
+Autre méthode (optionnelle) : générer un hash avec `npm run generer-pin`
+(`node scripts/generer-pin.mjs 1234`) et le mettre dans `PIN_HASH`.
 
 ## Sécurité et RGPD
 
@@ -79,8 +90,7 @@ Copiez la valeur `PIN_HASH=...` affichée dans les variables d'environnement
 - **Lecture seule vers Costructor** : la synchronisation lit, elle n'écrit
   jamais sans accord explicite du propriétaire.
 - **Aucune donnée de démonstration** : pas de faux clients, pas de faux
-  montants. Les écrans affichent un état vide tant que la base n'est pas
-  branchée.
+  montants. Les écrans affichent un état vide tant que la base est vide.
 
 ## Licence
 

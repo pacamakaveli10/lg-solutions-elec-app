@@ -1,97 +1,11 @@
-"use client";
+import { pinEstConfigure } from "@/lib/pin-stockage";
+import FormulaireConnexion from "./formulaire-connexion";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+export const dynamic = "force-dynamic";
 
-export default function Connexion() {
-  const router = useRouter();
-  const [pin, setPin] = useState("");
-  const [erreur, setErreur] = useState("");
-  const [enCours, setEnCours] = useState(false);
-
-  async function soumettre(e: React.FormEvent) {
-    e.preventDefault();
-    setErreur("");
-    setEnCours(true);
-    try {
-      const res = await fetch("/api/auth/pin", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pin }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) {
-        router.push("/");
-        router.refresh();
-      } else {
-        setErreur(
-          data.erreur || "Code incorrect. Vérifiez votre code PIN et réessayez.",
-        );
-        setPin("");
-      }
-    } catch {
-      setErreur("Impossible de joindre le serveur. Réessayez.");
-    } finally {
-      setEnCours(false);
-    }
-  }
-
-  return (
-    <div className="mx-auto mt-10 max-w-sm rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="text-center">
-        <span
-          aria-hidden="true"
-          className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-soleil text-2xl font-bold text-marine-700"
-        >
-          ☀
-        </span>
-        <h1 className="mt-3 text-xl font-bold text-marine-700">
-          LG Solutions Elec
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Entrez votre code PIN pour ouvrir l&apos;application.
-        </p>
-      </div>
-
-      <form onSubmit={soumettre} className="mt-6 space-y-4">
-        <label className="block">
-          <span className="text-sm font-medium text-slate-700">
-            Code PIN (4 à 8 chiffres)
-          </span>
-          <input
-            type="password"
-            inputMode="numeric"
-            autoComplete="off"
-            pattern="[0-9]{4,8}"
-            maxLength={8}
-            required
-            value={pin}
-            onChange={(e) =>
-              setPin(e.target.value.replace(/[^0-9]/g, "").slice(0, 8))
-            }
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-center text-2xl tracking-[0.5em] focus:border-soleil focus:outline-none"
-            placeholder="••••"
-          />
-        </label>
-
-        {erreur && (
-          <p role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">
-            {erreur}
-          </p>
-        )}
-
-        <button
-          type="submit"
-          disabled={enCours || pin.length < 4}
-          className="w-full rounded bg-marine-700 px-4 py-2 font-semibold text-white hover:bg-marine-600 disabled:opacity-50"
-        >
-          {enCours ? "Vérification…" : "Ouvrir l'application"}
-        </button>
-      </form>
-
-      <p className="mt-4 text-center text-xs text-slate-500">
-        5 codes faux = blocage de 15 minutes. Session de 12 heures.
-      </p>
-    </div>
-  );
+// Première ouverture : aucun PIN n'existe encore, la page propose
+// de créer le code. Ensuite, elle demande le code existant.
+export default async function Connexion() {
+  const configurationRequise = !(await pinEstConfigure());
+  return <FormulaireConnexion configurationRequise={configurationRequise} />;
 }

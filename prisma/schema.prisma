@@ -1,5 +1,5 @@
 // Schéma de données — LG Solutions Elec
-// Base Postgres. TVA belge (6 % ou 21 %) et référence de paiement
+// Base Postgres (Supabase). TVA belge (6 % ou 21 %) et référence de paiement
 // structurée belge (12 chiffres, norme RF belge) dès la phase 1.
 // Aucune donnée réelle dans ce dépôt : le schéma seul est versionné.
 
@@ -8,8 +8,9 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("POSTGRES_PRISMA_URL")
+  directUrl = env("POSTGRES_URL_NON_POOLING")
 }
 
 enum StatutProjet {
@@ -130,4 +131,20 @@ model Paiement {
   methode       String? // virement, espèces, carte…
   reference     String?
   createdAt     DateTime @default(now())
+}
+
+// Réglages internes (hash du code PIN, etc.). Aucune donnée client.
+model Setting {
+  cle       String   @id
+  valeur    String
+  updatedAt DateTime @updatedAt
+}
+
+// Limitation des tentatives de code PIN, en base : elle fonctionne
+// sur plusieurs instances, contrairement à la mémoire en phase 1.
+model TentativePin {
+  ip            String    @id
+  nombre        Int       @default(0)
+  bloqueJusquau DateTime?
+  updatedAt     DateTime  @updatedAt
 }
