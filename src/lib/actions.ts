@@ -1305,6 +1305,48 @@ export async function basculerProduitActif(
   redirect("/catalogue");
 }
 
+import { CLES_ENTREPRISE } from "@/lib/entreprise";
+
+// ---------------- Coordonnées de l'entreprise ----------------
+
+// Renseigne les coordonnées de l'entreprise (Paramètres). Elles
+// alimentent l'export UBL (Peppol) des factures ; rien n'est codé en
+// dur. IBAN et BCE sont normalisés et validés sommairement.
+export async function enregistrerParametresEntreprise(
+  _etat: EtatFormulaire,
+  formData: FormData,
+): Promise<EtatFormulaire> {
+  const valeurs: Record<string, string> = {};
+  for (const cle of CLES_ENTREPRISE) valeurs[cle] = texte(formData, cle);
+  const iban = valeurs["entreprise_iban"].replace(/\s+/g, "").toUpperCase();
+  if (iban && !/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/.test(iban)) {
+    return { erreur: "L'IBAN est invalide." };
+  }
+  valeurs["entreprise_iban"] = iban;
+  const bce = valeurs["entreprise_bce"].replace(/[\s.]/g, "");
+  if (bce && !/^\d{10}$/.test(bce)) {
+    return { erreur: "Le numéro BCE doit avoir 10 chiffres." };
+  }
+  valeurs["entreprise_bce"] = bce;
+  try {
+    await prisma.$transaction(
+      CLES_ENTREPRISE.map((cle) =>
+        prisma.setting.upsert({
+          where: { cle },
+          update: { valeur: valeurs[cle] },
+          create: { cle, valeur: valeurs[cle] },
+        }),
+      ),
+    );
+  } catch {
+    return {
+      erreur: "Impossible d'enregistrer ces coordonnées. Réessayez.",
+    };
+  }
+  revalidatePath("/parametres");
+  redirect("/parametres");
+}
+
 // ---------------- Factures ----------------
 
 export async function creerFacture(

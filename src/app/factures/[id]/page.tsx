@@ -411,6 +411,19 @@ export default async function FactureDetail({
         </div>
       </section>
 
+      <section className="mt-6">
+        <a
+          href={`/factures/${facture.id}/ubl`}
+          className="inline-block rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600"
+        >
+          Exporter UBL (Peppol)
+        </a>
+        <p className="mt-2 text-xs text-slate-500">
+          Télécharge la facture au format UBL 2.1 (fichier XML Peppol).
+          L&apos;envoi direct via Peppol n&apos;est pas encore disponible.
+        </p>
+      </section>
+
       <BoutonSupprimer
         action={supprimerFacture}
         id={facture.id}
