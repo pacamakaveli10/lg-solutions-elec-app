@@ -9,13 +9,13 @@ export default async function Parametres() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-marine-700">Paramètres</h1>
+      <h1 className="text-2xl font-bold text-navy-700">Paramètres</h1>
       <p className="mt-1 text-sm text-slate-600">
         Réglages du propriétaire — accessibles après connexion par code PIN.
       </p>
 
-      <section className="mt-6 max-w-2xl rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="font-semibold text-marine-700">
+      <section className="mt-6 max-w-2xl card p-6">
+        <h2 className="font-semibold text-navy-700">
           Coordonnées de l&apos;entreprise
         </h2>
         <p className="mt-1 text-sm text-slate-600">
@@ -30,8 +30,8 @@ export default async function Parametres() {
         </div>
       </section>
 
-      <section className="mt-6 max-w-sm rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="font-semibold text-marine-700">
+      <section className="mt-6 max-w-sm card p-6">
+        <h2 className="font-semibold text-navy-700">
           Changer le code PIN
         </h2>
         <p className="mt-1 text-sm text-slate-600">

@@ -150,7 +150,7 @@ export default function EditeurLignes({
           return (
             <article
               key={ligne.uid}
-              className="rounded-lg border border-slate-200 bg-slate-50 p-3"
+              className="card bg-slate-50 p-3"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-500">
@@ -160,7 +160,7 @@ export default function EditeurLignes({
                   type="button"
                   onClick={() => retirer(ligne.uid)}
                   aria-label={`Supprimer la ligne ${index + 1}`}
-                  className="rounded border border-red-200 px-2 py-0.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                  className="btn btn-danger btn-xs"
                 >
                   Supprimer
                 </button>
@@ -185,7 +185,7 @@ export default function EditeurLignes({
                         prixVenteHt: sansPrixNouveau ? null : (ligne.prixVenteHt ?? 0),
                       });
                     }}
-                    className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-soleil focus:outline-none"
+                    className="input input-sm"
                   >
                     {TYPES_LIGNE.map((t) => (
                       <option key={t.valeur} value={t.valeur}>
@@ -215,7 +215,7 @@ export default function EditeurLignes({
                         ? "Titre de la section ou texte libre"
                         : "Ex. disjoncteur — ou tapez pour chercher le catalogue"
                     }
-                    className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-soleil focus:outline-none"
+                    className="input input-sm"
                   />
                 </label>
               </div>
@@ -232,7 +232,7 @@ export default function EditeurLignes({
                       description: e.target.value || null,
                     })
                   }
-                  className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-soleil focus:outline-none"
+                  className="input input-sm"
                 />
               </label>
 
@@ -253,7 +253,7 @@ export default function EditeurLignes({
                           quantite: nombreSaisi(e.target.value),
                         })
                       }
-                      className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-soleil focus:outline-none"
+                      className="input input-sm"
                     />
                   </label>
                   <label className="block">
@@ -267,7 +267,7 @@ export default function EditeurLignes({
                       onChange={(e) =>
                         modifier(ligne.uid, { unite: e.target.value || null })
                       }
-                      className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-soleil focus:outline-none"
+                      className="input input-sm"
                     />
                     <datalist id={`${idCatalogue}-unites`}>
                       {UNITES.map((u) => (
@@ -298,7 +298,7 @@ export default function EditeurLignes({
                               : ligne.prixVenteHt,
                         });
                       }}
-                      className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-soleil focus:outline-none"
+                      className="input input-sm"
                     />
                   </label>
                   <label className="block">
@@ -322,7 +322,7 @@ export default function EditeurLignes({
                               : ligne.prixVenteHt,
                         });
                       }}
-                      className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-soleil focus:outline-none"
+                      className="input input-sm"
                     />
                   </label>
                   <label className="block">
@@ -340,7 +340,7 @@ export default function EditeurLignes({
                           prixVenteHt: nombreSaisi(e.target.value),
                         })
                       }
-                      className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-soleil focus:outline-none"
+                      className="input input-sm"
                     />
                   </label>
                   <label className="block">
@@ -359,7 +359,7 @@ export default function EditeurLignes({
                           remise: nombreSaisi(e.target.value) ?? 0,
                         })
                       }
-                      className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-soleil focus:outline-none"
+                      className="input input-sm"
                     />
                   </label>
                   <label className="block">
@@ -373,13 +373,13 @@ export default function EditeurLignes({
                           tauxTva: Number(e.target.value),
                         })
                       }
-                      className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-soleil focus:outline-none"
+                      className="input input-sm"
                     >
                       <option value="21">21 %</option>
                       <option value="6">6 %</option>
                     </select>
                   </label>
-                  <p className="flex items-end pb-1.5 text-sm font-semibold text-marine-700">
+                  <p className="flex items-end pb-1.5 text-sm font-semibold text-navy-700">
                     Total HT : {formatEuros(totalLigne(ligne))}
                   </p>
                 </div>
@@ -393,35 +393,35 @@ export default function EditeurLignes({
         <button
           type="button"
           onClick={() => ajouter("FOURNITURE")}
-          className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-marine-700 hover:border-soleil"
+          className="btn btn-secondary btn-sm"
         >
           + Nouvelle ligne
         </button>
         <button
           type="button"
           onClick={() => ajouter("SECTION")}
-          className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-marine-700 hover:border-soleil"
+          className="btn btn-secondary btn-sm"
         >
           + Section
         </button>
         <button
           type="button"
           onClick={() => ajouter("TEXTE")}
-          className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-marine-700 hover:border-soleil"
+          className="btn btn-secondary btn-sm"
         >
           + Texte
         </button>
       </div>
 
-      <div className="mt-4 rounded-lg border border-slate-200 bg-white p-4">
-        <h3 className="text-sm font-semibold text-marine-700">Totaux calculés</h3>
+      <div className="mt-4 card p-4">
+        <h3 className="text-sm font-semibold text-navy-700">Totaux calculés</h3>
         <dl className="mt-2 space-y-1 text-sm">
           {Object.entries(totaux.htParTaux).map(([taux, ht]) => (
             <div key={taux} className="flex justify-between gap-2">
               <dt className="text-slate-600">
                 Total HT (TVA {taux} %) — TVA {formatEuros(totaux.tvaParTaux[Number(taux)] ?? 0)}
               </dt>
-              <dd className="font-medium text-marine-700">{formatEuros(ht)}</dd>
+              <dd className="font-medium text-navy-700">{formatEuros(ht)}</dd>
             </div>
           ))}
           {lignes.length === 0 && (
@@ -431,19 +431,19 @@ export default function EditeurLignes({
           )}
           <div className="flex justify-between gap-2 border-t border-slate-200 pt-1">
             <dt className="text-slate-600">Total HT</dt>
-            <dd className="font-medium text-marine-700">{formatEuros(totaux.totalHt)}</dd>
+            <dd className="font-medium text-navy-700">{formatEuros(totaux.totalHt)}</dd>
           </div>
           <div className="flex justify-between gap-2">
             <dt className="text-slate-600">TVA</dt>
-            <dd className="font-medium text-marine-700">{formatEuros(totaux.totalTva)}</dd>
+            <dd className="font-medium text-navy-700">{formatEuros(totaux.totalTva)}</dd>
           </div>
           <div className="flex justify-between gap-2">
             <dt className="font-semibold text-slate-700">Total TTC</dt>
-            <dd className="font-semibold text-marine-700">{formatEuros(totaux.totalTtc)}</dd>
+            <dd className="font-semibold text-navy-700">{formatEuros(totaux.totalTtc)}</dd>
           </div>
           <div className="flex justify-between gap-2">
             <dt className="font-semibold text-slate-700">Net à payer</dt>
-            <dd className="font-semibold text-marine-700">{formatEuros(net)}</dd>
+            <dd className="font-semibold text-navy-700">{formatEuros(net)}</dd>
           </div>
         </dl>
         <p className="mt-2 text-xs text-slate-500">

@@ -35,19 +35,19 @@ export default function FormulaireProduit({
     <form action={formAction} className="space-y-4">
       {produit && <input type="hidden" name="id" value={produit.id} />}
       <label className="block">
-        <span className="text-sm font-medium text-slate-700">Nom *</span>
+        <span className="label">Nom *</span>
         <input
           type="text"
           name="nom"
           required
           defaultValue={produit?.nom ?? ""}
           placeholder="Ex. Disjoncteur 16 A"
-          className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+          className="input"
         />
       </label>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">
+          <span className="label">
             Référence (unique)
           </span>
           <input
@@ -55,20 +55,20 @@ export default function FormulaireProduit({
             name="reference"
             defaultValue={produit?.reference ?? ""}
             placeholder="Ex. DISJ-16A"
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           />
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">Unité</span>
+          <span className="label">Unité</span>
           <input
             type="text"
             name="unite"
             defaultValue={produit?.unite ?? "pièce"}
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           />
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">
+          <span className="label">
             Prix HT (€) *
           </span>
           <input
@@ -78,16 +78,16 @@ export default function FormulaireProduit({
             min="0"
             step="0.01"
             defaultValue={produit?.prixHt ?? ""}
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           />
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">TVA *</span>
+          <span className="label">TVA *</span>
           <select
             name="tauxTva"
             required
             defaultValue={produit?.tauxTva ?? 21}
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           >
             <option value="6">6 %</option>
             <option value="21">21 %</option>
@@ -95,15 +95,15 @@ export default function FormulaireProduit({
         </label>
       </div>
       <label className="block">
-        <span className="text-sm font-medium text-slate-700">Description</span>
+        <span className="label">Description</span>
         <textarea
           name="description"
           rows={3}
           defaultValue={produit?.description ?? ""}
-          className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+          className="input"
         />
       </label>
-      <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+      <label className="flex items-center gap-2 label">
         <input
           type="checkbox"
           name="actif"
@@ -115,14 +115,14 @@ export default function FormulaireProduit({
       </label>
 
       {etat.erreur && (
-        <p role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p role="alert" className="alert-error">
           {etat.erreur}
         </p>
       )}
 
       <button
         type="submit"
-        className="rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600"
+        className="btn btn-primary"
       >
         {produit ? "Enregistrer le produit" : "Créer le produit"}
       </button>

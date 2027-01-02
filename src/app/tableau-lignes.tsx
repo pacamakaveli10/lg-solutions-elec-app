@@ -26,7 +26,7 @@ export default function TableauLignes({ lignes }: { lignes: LigneAffichage[] }) 
   }
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
+      <table className="table">
         <thead>
           <tr className="border-b border-slate-200 text-xs text-slate-500">
             <th className="py-2 pr-2 font-medium">Désignation</th>
@@ -47,7 +47,7 @@ export default function TableauLignes({ lignes }: { lignes: LigneAffichage[] }) 
               return (
                 <tr key={ligne.id} className="border-b border-slate-100">
                   <td colSpan={7} className="py-2 pr-2">
-                    <span className="font-semibold text-marine-700">
+                    <span className="font-semibold text-navy-700">
                       {ligne.type === "SECTION" ? "▸ " : ""}
                       {ligne.designation}
                     </span>
@@ -76,7 +76,7 @@ export default function TableauLignes({ lignes }: { lignes: LigneAffichage[] }) 
                 <td className="py-2 pr-2">{formatEuros(ligne.prixVenteHt)}</td>
                 <td className="py-2 pr-2">{Number(ligne.remise ?? 0)} %</td>
                 <td className="py-2 pr-2">{ligne.tauxTva} %</td>
-                <td className="py-2 font-medium text-marine-700">
+                <td className="py-2 font-medium text-navy-700">
                   {formatEuros(ligne.totalHt)}
                 </td>
               </tr>

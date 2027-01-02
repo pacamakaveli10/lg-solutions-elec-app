@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatEuros } from "@/lib/format";
-import { LIBELLES_STATUT_PROJET } from "@/lib/statuts";
+import { Badge, PageHeader } from "@/app/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -12,25 +12,23 @@ export default async function Projets() {
       client: true,
       _count: { select: { devis: true, factures: true } },
       factures: { select: { totalTtc: true } },
+      situations: { select: { avancement: true } },
     },
   });
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold text-marine-700">
-          Projets ({projets.length})
-        </h1>
-        <Link
-          href="/projets/nouveau"
-          className="rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600"
-        >
-          Nouveau projet
-        </Link>
-      </div>
+      <PageHeader
+        titre={`Projets (${projets.length})`}
+        actions={
+          <Link href="/projets/nouveau" className="btn btn-primary">
+            Nouveau projet
+          </Link>
+        }
+      />
 
       {projets.length === 0 ? (
-        <div className="mt-6 rounded-lg border border-slate-200 bg-white p-8 text-center shadow-sm">
+        <div className="mt-6 card p-8 text-center">
           <p className="font-medium text-slate-700">Aucun projet pour le moment</p>
           <p className="mt-1 text-sm text-slate-500">
             Créez votre premier projet pour regrouper devis et factures d&apos;un
@@ -44,24 +42,43 @@ export default async function Projets() {
               (somme, f) => somme + Number(f.totalTtc),
               0,
             );
+            const avancement =
+              projet.situations.length > 0
+                ? Math.max(
+                    ...projet.situations.map((s) => Number(s.avancement)),
+                  )
+                : 0;
             return (
               <li
                 key={projet.id}
-                className="rounded-lg border border-slate-200 bg-white shadow-sm hover:border-soleil"
+                className="card card-hover"
               >
                 <Link href={`/projets/${projet.id}`} className="block p-4">
-                  <span className="font-semibold text-marine-700">
-                    {projet.titre}
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-navy-700">
+                      {projet.titre}
+                    </span>
+                    <Badge statut={projet.statut} type="projet" />
                   </span>
                   <span className="mt-1 block text-sm text-slate-600">
                     {projet.client.prenom ? `${projet.client.prenom} ` : ""}
-                    {projet.client.nom} ·{" "}
-                    {LIBELLES_STATUT_PROJET[projet.statut] ?? projet.statut}
+                    {projet.client.nom}
                   </span>
                   <span className="mt-1 block text-xs text-slate-500">
                     {projet._count.devis} devis · {projet._count.factures}{" "}
                     factures · {formatEuros(totalFacture)} TTC facturé
                   </span>
+                  <div className="mt-3 flex items-center gap-2">
+                    <div className="progress flex-1">
+                      <div
+                        className="progress-bar"
+                        style={{ width: `${avancement} %` }}
+                      />
+                    </div>
+                    <span className="text-xs font-semibold text-navy-700">
+                      {avancement} %
+                    </span>
+                  </div>
                 </Link>
               </li>
             );

@@ -25,7 +25,7 @@ export default function FormulaireEntreprise({
     <form action={formAction} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">
+          <span className="label">
             Nom de l&apos;entreprise *
           </span>
           <input
@@ -34,11 +34,11 @@ export default function FormulaireEntreprise({
             required
             defaultValue={valeur("entreprise_nom")}
             placeholder="Ex. LG Solutions Elec"
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           />
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">
+          <span className="label">
             N° de TVA *
           </span>
           <input
@@ -47,11 +47,11 @@ export default function FormulaireEntreprise({
             required
             defaultValue={valeur("entreprise_tva")}
             placeholder="Ex. BE0123456789"
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           />
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">
+          <span className="label">
             N° BCE (10 chiffres)
           </span>
           <input
@@ -59,32 +59,32 @@ export default function FormulaireEntreprise({
             name="entreprise_bce"
             defaultValue={valeur("entreprise_bce")}
             placeholder="Ex. 0123456789"
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           />
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">IBAN *</span>
+          <span className="label">IBAN *</span>
           <input
             type="text"
             name="entreprise_iban"
             required
             defaultValue={valeur("entreprise_iban")}
             placeholder="Ex. BE00 0000 0000 0000"
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           />
         </label>
         <label className="block sm:col-span-2">
-          <span className="text-sm font-medium text-slate-700">Adresse</span>
+          <span className="label">Adresse</span>
           <input
             type="text"
             name="entreprise_adresse"
             defaultValue={valeur("entreprise_adresse")}
             placeholder="Ex. Drève Richelle 1"
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           />
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">
+          <span className="label">
             Code postal
           </span>
           <input
@@ -92,59 +92,59 @@ export default function FormulaireEntreprise({
             name="entreprise_code_postal"
             defaultValue={valeur("entreprise_code_postal")}
             placeholder="Ex. 1410"
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           />
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">Ville</span>
+          <span className="label">Ville</span>
           <input
             type="text"
             name="entreprise_ville"
             defaultValue={valeur("entreprise_ville")}
             placeholder="Ex. Waterloo"
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           />
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">Pays</span>
+          <span className="label">Pays</span>
           <input
             type="text"
             name="entreprise_pays"
             defaultValue={valeur("entreprise_pays") || "Belgique"}
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           />
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">
+          <span className="label">
             Téléphone
           </span>
           <input
             type="tel"
             name="entreprise_telephone"
             defaultValue={valeur("entreprise_telephone")}
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           />
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">E-mail</span>
+          <span className="label">E-mail</span>
           <input
             type="email"
             name="entreprise_email"
             defaultValue={valeur("entreprise_email")}
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           />
         </label>
       </div>
 
       {etat.erreur && (
-        <p role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p role="alert" className="alert-error">
           {etat.erreur}
         </p>
       )}
 
       <button
         type="submit"
-        className="rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600"
+        className="btn btn-primary"
       >
         Enregistrer les coordonnées
       </button>

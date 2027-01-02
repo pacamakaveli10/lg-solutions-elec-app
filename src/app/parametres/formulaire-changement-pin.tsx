@@ -49,7 +49,7 @@ export default function FormulaireChangementPin() {
   return (
     <form onSubmit={soumettre} className="mt-4 space-y-4">
       <label className="block">
-        <span className="text-sm font-medium text-slate-700">
+        <span className="label">
           Code PIN actuel
         </span>
         <input
@@ -61,12 +61,12 @@ export default function FormulaireChangementPin() {
           required
           value={pinActuel}
           onChange={(e) => setPinActuel(seulementChiffres(e.target.value))}
-          className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+          className="input"
           placeholder="••••"
         />
       </label>
       <label className="block">
-        <span className="text-sm font-medium text-slate-700">
+        <span className="label">
           Nouveau code PIN (4 à 8 chiffres)
         </span>
         <input
@@ -78,12 +78,12 @@ export default function FormulaireChangementPin() {
           required
           value={nouveauPin}
           onChange={(e) => setNouveauPin(seulementChiffres(e.target.value))}
-          className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+          className="input"
           placeholder="••••"
         />
       </label>
       <label className="block">
-        <span className="text-sm font-medium text-slate-700">
+        <span className="label">
           Confirmez le nouveau code PIN
         </span>
         <input
@@ -95,18 +95,18 @@ export default function FormulaireChangementPin() {
           required
           value={confirmation}
           onChange={(e) => setConfirmation(seulementChiffres(e.target.value))}
-          className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+          className="input"
           placeholder="••••"
         />
       </label>
 
       {erreur && (
-        <p role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p role="alert" className="alert-error">
           {erreur}
         </p>
       )}
       {message && (
-        <p role="status" className="rounded bg-green-50 px-3 py-2 text-sm text-green-700">
+        <p role="status" className="alert-success">
           {message}
         </p>
       )}
@@ -114,7 +114,7 @@ export default function FormulaireChangementPin() {
       <button
         type="submit"
         disabled={enCours || nouveauPin.length < 4}
-        className="rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600 disabled:opacity-50"
+        className="btn btn-primary"
       >
         {enCours ? "Changement…" : "Changer le code PIN"}
       </button>

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatEuros, formatDate } from "@/lib/format";
-import { LIBELLES_STATUT_FACTURE, LIBELLES_MOYEN_RELANCE } from "@/lib/statuts";
+import { LIBELLES_MOYEN_RELANCE } from "@/lib/statuts";
+import { Badge, PageHeader } from "@/app/ui";
 import { resteAPayerFacture } from "@/lib/soldes";
 import FormulaireRelance from "@/app/formulaire-relance";
 
@@ -31,17 +32,13 @@ export default async function Relances() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-marine-700">
-        Relances ({impayees.length})
-      </h1>
-      <p className="mt-1 text-sm text-slate-600">
-        Factures échues et impayées, triées par échéance (la plus ancienne
-        d&apos;abord). Marquez chaque relance faite pour en garder
-        l&apos;historique.
-      </p>
+      <PageHeader
+        titre={`Relances (${impayees.length})`}
+        sousTitre="Factures échues et impayées, triées par échéance (la plus ancienne d'abord). Marquez chaque relance faite pour en garder l'historique."
+      />
 
       {impayees.length === 0 ? (
-        <div className="mt-6 rounded-lg border border-slate-200 bg-white p-8 text-center shadow-sm">
+        <div className="mt-6 card p-8 text-center">
           <p className="font-medium text-slate-700">
             Aucune facture échue impayée
           </p>
@@ -57,23 +54,21 @@ export default async function Relances() {
             return (
               <li
                 key={f.id}
-                className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm"
+                className="card p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Link
                     href={`/factures/${f.id}`}
-                    className="font-semibold text-marine-700 underline"
+                    className="font-semibold text-navy-700 underline"
                   >
                     {f.numero} — {f.client.prenom ? `${f.client.prenom} ` : ""}
                     {f.client.nom}
                   </Link>
-                  <span className="rounded-full bg-soleil-50 px-2 py-0.5 text-xs font-semibold text-marine-700">
-                    {LIBELLES_STATUT_FACTURE[f.statut] ?? f.statut}
-                  </span>
+                  <Badge statut={f.statut} type="facture" />
                 </div>
                 <p className="mt-1 text-sm text-slate-600">
                   Échéance : {formatDate(f.dateEcheance)} · Reste à payer :{" "}
-                  <span className="font-semibold text-marine-700">
+                  <span className="font-semibold text-navy-700">
                     {formatEuros(reste)}
                   </span>{" "}
                   (total TTC {formatEuros(f.totalTtc)})

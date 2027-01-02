@@ -31,25 +31,25 @@ export default function FormulaireRelance({
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">
+          <span className="label">
             Date de la relance
           </span>
           <input
             type="date"
             name="dateRelance"
             defaultValue={aujourdHui}
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           />
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">
+          <span className="label">
             Moyen *
           </span>
           <select
             name="moyen"
             required
             defaultValue="TELEPHONE"
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           >
             {Object.entries(LIBELLES_MOYEN_RELANCE).map(
               ([valeur, libelle]) => (
@@ -62,26 +62,26 @@ export default function FormulaireRelance({
         </label>
       </div>
       <label className="block">
-        <span className="text-sm font-medium text-slate-700">
+        <span className="label">
           Commentaire (facultatif)
         </span>
         <input
           type="text"
           name="commentaire"
           placeholder="Ex. message vocal laissé, promesse de paiement…"
-          className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+          className="input"
         />
       </label>
 
       {etat.erreur && (
-        <p role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p role="alert" className="alert-error">
           {etat.erreur}
         </p>
       )}
 
       <button
         type="submit"
-        className="rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600"
+        className="btn btn-primary"
       >
         Marquer une relance faite
       </button>

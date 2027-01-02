@@ -39,7 +39,7 @@ export default function BoutonSupprimer({
       <input type="hidden" name="id" value={id} />
       <button
         type="submit"
-        className="rounded border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50"
+        className="btn btn-danger"
       >
         {libelle}
       </button>

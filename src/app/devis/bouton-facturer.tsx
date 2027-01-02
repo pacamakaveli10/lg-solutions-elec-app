@@ -22,7 +22,7 @@ export default function BoutonFacturer({ id }: { id: number }) {
       <input type="hidden" name="id" value={id} />
       <button
         type="submit"
-        className="rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600"
+        className="btn btn-primary"
       >
         Facturer
       </button>

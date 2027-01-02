@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import FormulaireClient from "./formulaire-client";
+import { PageHeader } from "@/app/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -12,19 +13,17 @@ export default async function Clients() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-marine-700">
-        Clients ({clients.length})
-      </h1>
+      <PageHeader titre={`Clients (${clients.length})`} />
 
-      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="font-semibold text-marine-700">Nouveau client</h2>
+      <section className="mt-6 card p-6">
+        <h2 className="font-semibold text-navy-700">Nouveau client</h2>
         <div className="mt-4">
           <FormulaireClient />
         </div>
       </section>
 
       {clients.length === 0 ? (
-        <div className="mt-6 rounded-lg border border-slate-200 bg-white p-8 text-center shadow-sm">
+        <div className="mt-6 card p-8 text-center">
           <p className="font-medium text-slate-700">Aucun client pour le moment</p>
           <p className="mt-1 text-sm text-slate-500">
             Créez votre premier client avec le formulaire ci-dessus.
@@ -35,10 +34,10 @@ export default async function Clients() {
           {clients.map((client) => (
             <li
               key={client.id}
-              className="rounded-lg border border-slate-200 bg-white shadow-sm hover:border-soleil"
+              className="card card-hover"
             >
               <Link href={`/clients/${client.id}`} className="block p-4">
-                <span className="font-semibold text-marine-700">
+                <span className="font-semibold text-navy-700">
                   {client.prenom ? `${client.prenom} ` : ""}
                   {client.nom}
                 </span>

@@ -54,7 +54,7 @@ export default function FormulaireSituation({
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">
+          <span className="label">
             Avancement cumulé (%) *
           </span>
           <input
@@ -64,13 +64,13 @@ export default function FormulaireSituation({
             min={avancementPrecedent + 0.01}
             max="100"
             step="0.01"
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           />
         </label>
         {devisId === undefined && (
           <>
             <label className="block">
-              <span className="text-sm font-medium text-slate-700">
+              <span className="label">
                 Montant HT de la situation (€) *
               </span>
               <input
@@ -79,17 +79,17 @@ export default function FormulaireSituation({
                 required
                 min="0.01"
                 step="0.01"
-                className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+                className="input"
               />
             </label>
             <label className="block">
-              <span className="text-sm font-medium text-slate-700">
+              <span className="label">
                 Taux de TVA
               </span>
               <select
                 name="tauxTva"
                 defaultValue="21"
-                className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+                className="input"
               >
                 <option value="21">21 %</option>
                 <option value="6">6 %</option>
@@ -100,14 +100,14 @@ export default function FormulaireSituation({
       </div>
 
       {etat.erreur && (
-        <p role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p role="alert" className="alert-error">
           {etat.erreur}
         </p>
       )}
 
       <button
         type="submit"
-        className="rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600"
+        className="btn btn-primary"
       >
         Créer la facture de situation
       </button>

@@ -30,10 +30,10 @@ export default async function NouveauDevis() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-marine-700">Nouveau devis</h1>
+      <h1 className="text-2xl font-bold text-navy-700">Nouveau devis</h1>
 
       {clients.length === 0 ? (
-        <div className="mt-6 rounded-lg border border-slate-200 bg-white p-8 text-center shadow-sm">
+        <div className="mt-6 card p-8 text-center">
           <p className="font-medium text-slate-700">
             Créez d&apos;abord un client
           </p>
@@ -42,13 +42,13 @@ export default async function NouveauDevis() {
           </p>
           <Link
             href="/clients"
-            className="mt-4 inline-block rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600"
+            className="btn btn-primary mt-4"
           >
             Aller aux clients
           </Link>
         </div>
       ) : (
-        <section className="mt-6 max-w-4xl rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+        <section className="mt-6 max-w-4xl card p-6">
           <FormulaireDevis
             clients={clients}
             projets={projets}

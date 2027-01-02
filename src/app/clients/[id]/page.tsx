@@ -18,12 +18,12 @@ export default async function ClientDetail({
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-marine-700">
+      <h1 className="text-2xl font-bold text-navy-700">
         {client.prenom ? `${client.prenom} ` : ""}
         {client.nom}
       </h1>
 
-      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+      <section className="mt-6 card p-6">
         <FormulaireClient client={client} />
       </section>
 

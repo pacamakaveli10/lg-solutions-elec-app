@@ -18,8 +18,8 @@ function dateISO(plusJours = 0): string {
 }
 
 const champ =
-  "mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 focus:border-soleil focus:outline-none";
-const etiquette = "text-sm font-medium text-slate-700";
+  "input";
+const etiquette = "label";
 
 export default function FormulaireFacture({
   clients,
@@ -42,7 +42,7 @@ export default function FormulaireFacture({
   return (
     <form action={formAction} className="space-y-6">
       <section>
-        <h2 className="text-base font-semibold text-marine-700">En-tête</h2>
+        <h2 className="text-base font-semibold text-navy-700">En-tête</h2>
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
           <label className="block">
             <span className={etiquette}>Client *</span>
@@ -144,7 +144,7 @@ export default function FormulaireFacture({
       </section>
 
       <section>
-        <h2 className="text-base font-semibold text-marine-700">
+        <h2 className="text-base font-semibold text-navy-700">
           Lignes de la facture
         </h2>
         <div className="mt-3">
@@ -157,14 +157,14 @@ export default function FormulaireFacture({
       </section>
 
       {etat.erreur && (
-        <p role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p role="alert" className="alert-error">
           {etat.erreur}
         </p>
       )}
 
       <button
         type="submit"
-        className="rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600"
+        className="btn btn-primary"
       >
         Créer la facture
       </button>

@@ -2,8 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { formatEuros, formatDate } from "@/lib/format";
-import { LIBELLES_STATUT_PROJET } from "@/lib/statuts";
-import { LIBELLES_STATUT_DEVIS, LIBELLES_STATUT_FACTURE } from "@/lib/statuts";
+import { Badge } from "@/app/ui";
 import { supprimerProjet } from "@/lib/actions";
 import BoutonSupprimer from "@/app/bouton-supprimer";
 import FormulaireSituation from "@/app/formulaire-situation";
@@ -53,40 +52,57 @@ export default async function ProjetDetail({
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-marine-700">{projet.titre}</h1>
+      <h1 className="text-2xl font-bold text-navy-700">{projet.titre}</h1>
       <p className="mt-1 text-sm text-slate-600">
         Client :{" "}
         <Link
           href={`/clients/${projet.clientId}`}
-          className="font-medium text-marine-700 underline"
+          className="font-medium text-navy-700 underline"
         >
           {projet.client.prenom ? `${projet.client.prenom} ` : ""}
           {projet.client.nom}
         </Link>{" "}
-        · Statut : {LIBELLES_STATUT_PROJET[projet.statut] ?? projet.statut}
+        · <Badge statut={projet.statut} type="projet" />
       </p>
 
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap gap-2 print-hidden">
         <Link
           href={`/projets/${projet.id}/modifier`}
-          className="rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600"
+          className="btn btn-primary"
         >
           Modifier le projet
         </Link>
       </div>
 
-      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="font-semibold text-marine-700">Informations</h2>
+      <div className="card mt-6 p-4">
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <span className="font-medium text-slate-600">
+            Avancement facturé en situations
+          </span>
+          <span className="font-semibold text-navy-700">
+            {avancementPrecedentProjet} %
+          </span>
+        </div>
+        <div className="progress mt-2">
+          <div
+            className="progress-bar"
+            style={{ width: `${avancementPrecedentProjet} %` }}
+          />
+        </div>
+      </div>
+
+      <section className="mt-6 card p-6">
+        <h2 className="font-semibold text-navy-700">Informations</h2>
         <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-xs font-medium text-slate-500">Description</dt>
-            <dd className="font-medium text-marine-700">
+            <dd className="font-medium text-navy-700">
               {projet.description ?? "—"}
             </dd>
           </div>
           <div>
             <dt className="text-xs font-medium text-slate-500">Créé le</dt>
-            <dd className="font-medium text-marine-700">
+            <dd className="font-medium text-navy-700">
               {formatDate(projet.createdAt)}
             </dd>
           </div>
@@ -94,7 +110,7 @@ export default async function ProjetDetail({
             <dt className="text-xs font-medium text-slate-500">
               Total des devis
             </dt>
-            <dd className="font-medium text-marine-700">
+            <dd className="font-medium text-navy-700">
               {formatEuros(totalDevis)}
             </dd>
           </div>
@@ -102,15 +118,15 @@ export default async function ProjetDetail({
             <dt className="text-xs font-medium text-slate-500">
               Total facturé
             </dt>
-            <dd className="font-medium text-marine-700">
+            <dd className="font-medium text-navy-700">
               {formatEuros(totalFacture)}
             </dd>
           </div>
         </dl>
       </section>
 
-      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="font-semibold text-marine-700">
+      <section className="mt-6 card p-6">
+        <h2 className="font-semibold text-navy-700">
           Devis liés ({projet.devis.length})
         </h2>
         {projet.devis.length === 0 ? (
@@ -126,12 +142,12 @@ export default async function ProjetDetail({
               >
                 <Link
                   href={`/devis/${d.id}`}
-                  className="font-medium text-marine-700 underline"
+                  className="font-medium text-navy-700 underline"
                 >
                   {d.numero}
                 </Link>
-                <span className="text-slate-600">
-                  {LIBELLES_STATUT_DEVIS[d.statut] ?? d.statut} ·{" "}
+                <span className="flex items-center gap-2 text-slate-600">
+                  <Badge statut={d.statut} type="devis" />
                   {formatEuros(d.totalTtc)} TTC
                 </span>
               </li>
@@ -140,8 +156,8 @@ export default async function ProjetDetail({
         )}
       </section>
 
-      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="font-semibold text-marine-700">
+      <section className="mt-6 card p-6">
+        <h2 className="font-semibold text-navy-700">
           Factures liées ({projet.factures.length})
         </h2>
         {projet.factures.length === 0 ? (
@@ -157,12 +173,12 @@ export default async function ProjetDetail({
               >
                 <Link
                   href={`/factures/${f.id}`}
-                  className="font-medium text-marine-700 underline"
+                  className="font-medium text-navy-700 underline"
                 >
                   {f.numero}
                 </Link>
-                <span className="text-slate-600">
-                  {LIBELLES_STATUT_FACTURE[f.statut] ?? f.statut} ·{" "}
+                <span className="flex items-center gap-2 text-slate-600">
+                  <Badge statut={f.statut} type="facture" />
                   {formatEuros(f.totalTtc)} TTC
                 </span>
               </li>
@@ -171,8 +187,8 @@ export default async function ProjetDetail({
         )}
       </section>
 
-      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="font-semibold text-marine-700">
+      <section className="mt-6 card p-6">
+        <h2 className="font-semibold text-navy-700">
           Factures de situation ({projet.situations.length})
         </h2>
         <p className="mt-1 text-sm text-slate-600">
@@ -192,7 +208,7 @@ export default async function ProjetDetail({
                 <span>
                   <Link
                     href={`/factures/${s.factureId}`}
-                    className="font-medium text-marine-700 underline"
+                    className="font-medium text-navy-700 underline"
                   >
                     {s.facture.numero}
                   </Link>{" "}

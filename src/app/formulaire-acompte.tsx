@@ -35,7 +35,7 @@ export default function FormulaireAcompte({
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">
+          <span className="label">
             Montant versé (€) * — maximum {formatEuros(plafond)}
           </span>
           <input
@@ -45,28 +45,28 @@ export default function FormulaireAcompte({
             min="0.01"
             max={plafond}
             step="0.01"
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           />
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">
+          <span className="label">
             Date du versement
           </span>
           <input
             type="date"
             name="dateVersement"
             defaultValue={aujourdHui}
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           />
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">
+          <span className="label">
             Mode de paiement
           </span>
           <select
             name="methode"
             defaultValue=""
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           >
             <option value="">Non précisé</option>
             <option value="virement">Virement</option>
@@ -77,26 +77,26 @@ export default function FormulaireAcompte({
           </select>
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">
+          <span className="label">
             Référence (facultatif)
           </span>
           <input
             type="text"
             name="reference"
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           />
         </label>
       </div>
 
       {etat.erreur && (
-        <p role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p role="alert" className="alert-error">
           {etat.erreur}
         </p>
       )}
 
       <button
         type="submit"
-        className="rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600"
+        className="btn btn-primary"
       >
         Enregistrer l&apos;acompte
       </button>

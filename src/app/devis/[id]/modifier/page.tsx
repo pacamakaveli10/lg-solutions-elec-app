@@ -84,7 +84,7 @@ export default async function ModifierDevis({
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-marine-700">
+      <h1 className="text-2xl font-bold text-navy-700">
         Modifier le devis {devis.numero}
       </h1>
       <p className="mt-1 text-sm text-slate-600">
@@ -93,7 +93,7 @@ export default async function ModifierDevis({
         modification sera confirmée avant l&apos;enregistrement.
       </p>
 
-      <section className="mt-6 max-w-4xl rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+      <section className="mt-6 max-w-4xl card p-6">
         <FormulaireDevis
           clients={clients}
           projets={projets}

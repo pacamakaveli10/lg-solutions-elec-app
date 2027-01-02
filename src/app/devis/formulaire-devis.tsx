@@ -57,8 +57,8 @@ function dateISO(plusJours = 0): string {
 }
 
 const champ =
-  "mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 focus:border-soleil focus:outline-none";
-const etiquette = "text-sm font-medium text-slate-700";
+  "input";
+const etiquette = "label";
 
 export default function FormulaireDevis({
   clients,
@@ -134,7 +134,7 @@ export default function FormulaireDevis({
       )}
       {/* En-tête façon Costructor */}
       <section>
-        <h2 className="text-base font-semibold text-marine-700">En-tête</h2>
+        <h2 className="text-base font-semibold text-navy-700">En-tête</h2>
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
           <label className="block">
             <span className={etiquette}>Client *</span>
@@ -293,7 +293,7 @@ export default function FormulaireDevis({
               <button
                 type="button"
                 onClick={() => setAvecAcompte((v) => !v)}
-                className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-marine-700 hover:border-soleil"
+                className="btn btn-secondary btn-xs"
               >
                 {avecAcompte ? "Retirer" : "+ Ajouter"}
               </button>
@@ -309,7 +309,7 @@ export default function FormulaireDevis({
                     setAcompte(Number(e.target.value.replace(",", ".")) || 0)
                   }
                   placeholder="0,00"
-                  className="w-32 rounded border border-slate-300 px-2 py-1 focus:border-soleil focus:outline-none"
+                  className="input input-sm w-32"
                 />
               )}
             </div>
@@ -319,7 +319,7 @@ export default function FormulaireDevis({
 
       {/* Lignes détaillées */}
       <section>
-        <h2 className="text-base font-semibold text-marine-700">
+        <h2 className="text-base font-semibold text-navy-700">
           Lignes du devis
         </h2>
         <div className="mt-3">
@@ -362,7 +362,7 @@ export default function FormulaireDevis({
         {!debutTravaux && (
           <p
             role="note"
-            className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+            className="alert-warning"
           >
             Recommandation : indiquez le début des travaux avant de finaliser
             le devis.
@@ -370,7 +370,7 @@ export default function FormulaireDevis({
         )}
 
         {etat.erreur && (
-          <p role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p role="alert" className="alert-error">
             {etat.erreur}
           </p>
         )}
@@ -380,7 +380,7 @@ export default function FormulaireDevis({
             type="submit"
             name="finalisation"
             value="brouillon"
-            className="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-marine-700 hover:border-soleil"
+            className="btn btn-secondary"
           >
             {modification
               ? "Enregistrer les modifications"
@@ -391,7 +391,7 @@ export default function FormulaireDevis({
               type="submit"
               name="finalisation"
               value="finaliser"
-              className="rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600"
+              className="btn btn-primary"
             >
               Finaliser le devis
             </button>
@@ -407,7 +407,7 @@ export default function FormulaireDevis({
           <div
             role="alertdialog"
             aria-label="Confirmer la modification du devis"
-            className="rounded-lg border border-amber-300 bg-amber-50 p-4"
+            className="card border-amber-300 bg-amber-50 p-4"
           >
             <h3 className="font-semibold text-amber-900">
               Confirmer la modification du devis {devis.numero} ?
@@ -448,14 +448,14 @@ export default function FormulaireDevis({
               <button
                 type="button"
                 onClick={confirmerModification}
-                className="rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600"
+                className="btn btn-primary"
               >
                 Confirmer la modification
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmation(null)}
-                className="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-marine-700 hover:border-soleil"
+                className="btn btn-secondary"
               >
                 Annuler
               </button>

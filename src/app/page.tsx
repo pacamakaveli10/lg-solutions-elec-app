@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatEuros, formatDate } from "@/lib/format";
-import { LIBELLES_STATUT_DEVIS, LIBELLES_STATUT_FACTURE } from "@/lib/statuts";
+import { Badge, KpiCard, PageHeader } from "@/app/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -58,30 +58,26 @@ export default async function Accueil() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-marine-700">Tableau de bord</h1>
-      <p className="mt-1 text-sm text-slate-600">
-        Bienvenue dans votre application de gestion.
-      </p>
+      <PageHeader
+        titre="Tableau de bord"
+        sousTitre="Bienvenue dans votre application de gestion."
+      />
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {cartes.map((carte) => (
-          <Link
+          <KpiCard
             key={carte.titre}
             href={carte.href}
-            className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm hover:border-soleil"
-          >
-            <p className="text-sm font-medium text-slate-500">{carte.titre}</p>
-            <p className="mt-1 text-3xl font-bold text-marine-700">
-              {carte.valeur}
-            </p>
-            <p className="mt-2 text-xs text-slate-500">{carte.texte}</p>
-          </Link>
+            titre={carte.titre}
+            valeur={carte.valeur}
+            texte={carte.texte}
+          />
         ))}
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
-        <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-          <h2 className="font-semibold text-marine-700">Derniers devis</h2>
+        <section className="card p-4">
+          <h2 className="font-semibold text-navy-700">Derniers devis</h2>
           {derniersDevis.length === 0 ? (
             <p className="mt-2 text-sm text-slate-500">Aucun devis.</p>
           ) : (
@@ -90,17 +86,18 @@ export default async function Accueil() {
                 <li key={d.id}>
                   <Link
                     href={`/devis/${d.id}`}
-                    className="flex items-center justify-between gap-2 py-2 text-sm hover:text-marine-700"
+                    className="flex items-center justify-between gap-2 py-2 text-sm hover:text-navy-700"
                   >
-                    <span>
-                      {d.numero} — {d.client.nom}
+                    <span className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span className="font-medium">
+                        {d.numero} — {d.client.nom}
+                      </span>
+                      <Badge statut={d.statut} type="devis" />
                       <span className="text-slate-500">
-                        {" "}
-                        · {LIBELLES_STATUT_DEVIS[d.statut] ?? d.statut} ·{" "}
                         {formatDate(d.dateEmission)}
                       </span>
                     </span>
-                    <span className="font-semibold">
+                    <span className="shrink-0 font-semibold">
                       {formatEuros(d.totalTtc)}
                     </span>
                   </Link>
@@ -110,8 +107,8 @@ export default async function Accueil() {
           )}
         </section>
 
-        <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-          <h2 className="font-semibold text-marine-700">Dernières factures</h2>
+        <section className="card p-4">
+          <h2 className="font-semibold text-navy-700">Dernières factures</h2>
           {dernieresFactures.length === 0 ? (
             <p className="mt-2 text-sm text-slate-500">Aucune facture.</p>
           ) : (
@@ -120,17 +117,18 @@ export default async function Accueil() {
                 <li key={f.id}>
                   <Link
                     href={`/factures/${f.id}`}
-                    className="flex items-center justify-between gap-2 py-2 text-sm hover:text-marine-700"
+                    className="flex items-center justify-between gap-2 py-2 text-sm hover:text-navy-700"
                   >
-                    <span>
-                      {f.numero} — {f.client.nom}
+                    <span className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span className="font-medium">
+                        {f.numero} — {f.client.nom}
+                      </span>
+                      <Badge statut={f.statut} type="facture" />
                       <span className="text-slate-500">
-                        {" "}
-                        · {LIBELLES_STATUT_FACTURE[f.statut] ?? f.statut} ·{" "}
                         {formatDate(f.dateEmission)}
                       </span>
                     </span>
-                    <span className="font-semibold">
+                    <span className="shrink-0 font-semibold">
                       {formatEuros(f.totalTtc)}
                     </span>
                   </Link>

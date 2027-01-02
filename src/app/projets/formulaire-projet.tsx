@@ -43,12 +43,12 @@ export default function FormulaireProjet({
     <form action={formAction} className="space-y-4">
       {projet && <input type="hidden" name="id" value={projet.id} />}
       <label className="block">
-        <span className="text-sm font-medium text-slate-700">Client *</span>
+        <span className="label">Client *</span>
         <select
           name="clientId"
           required
           defaultValue={projet?.clientId ?? ""}
-          className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+          className="input"
         >
           <option value="" disabled>
             Choisissez un client
@@ -62,30 +62,30 @@ export default function FormulaireProjet({
         </select>
       </label>
       <label className="block">
-        <span className="text-sm font-medium text-slate-700">Titre *</span>
+        <span className="label">Titre *</span>
         <input
           type="text"
           name="titre"
           required
           defaultValue={projet?.titre ?? ""}
-          className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+          className="input"
         />
       </label>
       <label className="block">
-        <span className="text-sm font-medium text-slate-700">Description</span>
+        <span className="label">Description</span>
         <textarea
           name="description"
           rows={3}
           defaultValue={projet?.description ?? ""}
-          className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+          className="input"
         />
       </label>
       <label className="block">
-        <span className="text-sm font-medium text-slate-700">Statut</span>
+        <span className="label">Statut</span>
         <select
           name="statut"
           defaultValue={projet?.statut ?? "EN_PREPARATION"}
-          className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+          className="input"
         >
           {STATUTS.map((statut) => (
             <option key={statut.valeur} value={statut.valeur}>
@@ -96,14 +96,14 @@ export default function FormulaireProjet({
       </label>
 
       {etat.erreur && (
-        <p role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p role="alert" className="alert-error">
           {etat.erreur}
         </p>
       )}
 
       <button
         type="submit"
-        className="rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600"
+        className="btn btn-primary"
       >
         {projet ? "Enregistrer les modifications" : "Créer le projet"}
       </button>

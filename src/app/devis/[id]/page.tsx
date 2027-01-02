@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { formatEuros, formatDate } from "@/lib/format";
-import { LIBELLES_STATUT_DEVIS } from "@/lib/statuts";
+import { Badge, BoutonImprimer } from "@/app/ui";
+import { getCoordonneesEntreprise } from "@/lib/entreprise";
 import {
   calculerRentabilite,
   calculerTotaux,
@@ -59,6 +60,7 @@ export default async function DevisDetail({
     },
   });
   if (!devis) notFound();
+  const coordonnees = await getCoordonneesEntreprise();
 
   const lignesSaisies: LigneSaisie[] = devis.lignes.map((l) => ({
     type: l.type,
@@ -128,38 +130,72 @@ export default async function DevisDetail({
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-marine-700">{devis.numero}</h1>
+      <h1 className="text-2xl font-bold text-navy-700">{devis.numero}</h1>
       <p className="mt-1 text-sm text-slate-600">
         Client :{" "}
         <Link
           href={`/clients/${devis.clientId}`}
-          className="font-medium text-marine-700 underline"
+          className="font-medium text-navy-700 underline"
         >
           {devis.client.prenom ? `${devis.client.prenom} ` : ""}
           {devis.client.nom}
         </Link>{" "}
-        · Statut : {LIBELLES_STATUT_DEVIS[devis.statut] ?? devis.statut}
+        · <Badge statut={devis.statut} type="devis" />
         {joursRestants !== null && devis.statut === "ENVOYE" && (
           <> · {joursRestants >= 0 ? `${joursRestants} jour(s) restant(s)` : "validité dépassée"}</>
         )}
       </p>
 
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap gap-2 print-hidden">
         <Link
           href={`/devis/${devis.id}/modifier`}
-          className="rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600"
+          className="btn btn-primary"
         >
           Modifier le devis
         </Link>
+        <BoutonImprimer />
       </div>
 
-      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+      {/* En-tête imprimé (masqué à l'écran) : coordonnées de l'entreprise. */}
+      <div className="hidden print:block">
+        {coordonnees.entreprise_nom && (
+          <p className="text-lg font-bold text-navy-700">
+            {coordonnees.entreprise_nom}
+          </p>
+        )}
+        <p className="text-sm text-slate-600">
+          {
+            [
+              coordonnees.entreprise_adresse,
+              [coordonnees.entreprise_code_postal, coordonnees.entreprise_ville]
+                .filter(Boolean)
+                .join(" "),
+              coordonnees.entreprise_telephone,
+              coordonnees.entreprise_email,
+            ]
+              .filter(Boolean)
+              .join(" — ")
+          }
+        </p>
+        {coordonnees.entreprise_tva && (
+          <p className="text-sm text-slate-600">
+            TVA : {coordonnees.entreprise_tva}
+          </p>
+        )}
+        {coordonnees.entreprise_iban && (
+          <p className="text-sm text-slate-600">
+            IBAN : {coordonnees.entreprise_iban}
+          </p>
+        )}
+      </div>
+
+      <section className="mt-6 card p-6">
         <dl className="grid gap-3 sm:grid-cols-2">
           <div>
             <dt className="text-xs font-medium text-slate-500">
               Chantier / projet
             </dt>
-            <dd className="font-medium text-marine-700">
+            <dd className="font-medium text-navy-700">
               {devis.intituleChantier ?? devis.projet?.titre ?? "—"}
             </dd>
           </div>
@@ -167,13 +203,13 @@ export default async function DevisDetail({
             <dt className="text-xs font-medium text-slate-500">
               Adresse des travaux
             </dt>
-            <dd className="font-medium text-marine-700">
+            <dd className="font-medium text-navy-700">
               {devis.adresseTravaux ?? "—"}
             </dd>
           </div>
           <div>
             <dt className="text-xs font-medium text-slate-500">Émis le</dt>
-            <dd className="font-medium text-marine-700">
+            <dd className="font-medium text-navy-700">
               {formatDate(devis.dateEmission)}
             </dd>
           </div>
@@ -181,7 +217,7 @@ export default async function DevisDetail({
             <dt className="text-xs font-medium text-slate-500">
               Valable jusqu&apos;au
             </dt>
-            <dd className="font-medium text-marine-700">
+            <dd className="font-medium text-navy-700">
               {formatDate(devis.dateValidite)}
             </dd>
           </div>
@@ -189,7 +225,7 @@ export default async function DevisDetail({
             <dt className="text-xs font-medium text-slate-500">
               Visite préalable
             </dt>
-            <dd className="font-medium text-marine-700">
+            <dd className="font-medium text-navy-700">
               {devis.visitePrealable ? "Oui" : "Non"}
             </dd>
           </div>
@@ -197,7 +233,7 @@ export default async function DevisDetail({
             <dt className="text-xs font-medium text-slate-500">
               Début des travaux
             </dt>
-            <dd className="font-medium text-marine-700">
+            <dd className="font-medium text-navy-700">
               {formatDate(devis.debutTravaux)}
             </dd>
           </div>
@@ -205,7 +241,7 @@ export default async function DevisDetail({
             <dt className="text-xs font-medium text-slate-500">
               Durée estimée
             </dt>
-            <dd className="font-medium text-marine-700">
+            <dd className="font-medium text-navy-700">
               {devis.dureeEstimee
                 ? `${devis.dureeEstimee} ${LIBELLES_DUREE[devis.dureeUnite ?? ""] ?? devis.dureeUnite ?? ""}`
                 : "—"}
@@ -213,7 +249,7 @@ export default async function DevisDetail({
           </div>
           <div>
             <dt className="text-xs font-medium text-slate-500">Acompte</dt>
-            <dd className="font-medium text-marine-700">
+            <dd className="font-medium text-navy-700">
               {devis.acompte === null
                 ? "Aucun acompte"
                 : formatEuros(devis.acompte)}
@@ -224,14 +260,14 @@ export default async function DevisDetail({
               <dt className="text-xs font-medium text-slate-500">
                 Nom interne
               </dt>
-              <dd className="font-medium text-marine-700">{devis.nomInterne}</dd>
+              <dd className="font-medium text-navy-700">{devis.nomInterne}</dd>
             </div>
           )}
           <div>
             <dt className="text-xs font-medium text-slate-500">
               Signature électronique
             </dt>
-            <dd className="font-medium text-marine-700">
+            <dd className="font-medium text-navy-700">
               {devis.signatureElectronique ? "Activée" : "Non activée"}
             </dd>
           </div>
@@ -248,8 +284,8 @@ export default async function DevisDetail({
         )}
       </section>
 
-      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="font-semibold text-marine-700">Lignes du devis</h2>
+      <section className="mt-6 card p-6">
+        <h2 className="font-semibold text-navy-700">Lignes du devis</h2>
         <div className="mt-3">
           <TableauLignes lignes={devis.lignes} />
         </div>
@@ -260,42 +296,42 @@ export default async function DevisDetail({
                 Total HT (TVA {taux} %) — TVA{" "}
                 {formatEuros(totaux.tvaParTaux[Number(taux)] ?? 0)}
               </dt>
-              <dd className="font-medium text-marine-700">{formatEuros(ht)}</dd>
+              <dd className="font-medium text-navy-700">{formatEuros(ht)}</dd>
             </div>
           ))}
           <div className="flex justify-between gap-2">
             <dt className="text-slate-600">Total HT</dt>
-            <dd className="font-medium text-marine-700">
+            <dd className="font-medium text-navy-700">
               {formatEuros(totaux.totalHt)}
             </dd>
           </div>
           <div className="flex justify-between gap-2">
             <dt className="text-slate-600">TVA</dt>
-            <dd className="font-medium text-marine-700">
+            <dd className="font-medium text-navy-700">
               {formatEuros(totaux.totalTva)}
             </dd>
           </div>
           <div className="flex justify-between gap-2">
             <dt className="font-semibold text-slate-700">Total TTC</dt>
-            <dd className="font-semibold text-marine-700">
+            <dd className="font-semibold text-navy-700">
               {formatEuros(totaux.totalTtc)}
             </dd>
           </div>
           <div className="flex justify-between gap-2">
             <dt className="font-semibold text-slate-700">Net à payer</dt>
-            <dd className="font-semibold text-marine-700">{formatEuros(net)}</dd>
+            <dd className="font-semibold text-navy-700">{formatEuros(net)}</dd>
           </div>
         </dl>
       </section>
 
-      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="font-semibold text-marine-700">Acomptes</h2>
+      <section className="mt-6 card p-6">
+        <h2 className="font-semibold text-navy-700">Acomptes</h2>
         <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
           <div>
             <dt className="text-xs font-medium text-slate-500">
               Acompte convenu
             </dt>
-            <dd className="font-semibold text-marine-700">
+            <dd className="font-semibold text-navy-700">
               {devis.acompte === null
                 ? "Aucun acompte convenu"
                 : formatEuros(devis.acompte)}
@@ -305,13 +341,13 @@ export default async function DevisDetail({
             <dt className="text-xs font-medium text-slate-500">
               Acompte versé
             </dt>
-            <dd className="font-semibold text-marine-700">
+            <dd className="font-semibold text-navy-700">
               {formatEuros(totalVerse)}
             </dd>
           </div>
           <div>
             <dt className="text-xs font-medium text-slate-500">Reste</dt>
-            <dd className="font-semibold text-marine-700">
+            <dd className="font-semibold text-navy-700">
               {formatEuros(resteAcompte)}
             </dd>
           </div>
@@ -329,7 +365,7 @@ export default async function DevisDetail({
                   {a.reference ? ` (${a.reference})` : ""}
                 </span>
                 <span className="flex items-center gap-3">
-                  <span className="font-semibold text-marine-700">
+                  <span className="font-semibold text-navy-700">
                     {formatEuros(a.montant)}
                   </span>
                   <form action={supprimerAcompte}>
@@ -352,8 +388,8 @@ export default async function DevisDetail({
         />
       </section>
 
-      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="font-semibold text-marine-700">
+      <section className="mt-6 card p-6">
+        <h2 className="font-semibold text-navy-700">
           Factures de situation ({devis.situations.length})
         </h2>
         <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
@@ -361,7 +397,7 @@ export default async function DevisDetail({
             <dt className="text-xs font-medium text-slate-500">
               Cumul facturé en situations
             </dt>
-            <dd className="font-semibold text-marine-700">
+            <dd className="font-semibold text-navy-700">
               {formatEuros(cumuleSituations)}
             </dd>
           </div>
@@ -369,7 +405,7 @@ export default async function DevisDetail({
             <dt className="text-xs font-medium text-slate-500">
               Reste à facturer
             </dt>
-            <dd className="font-semibold text-marine-700">
+            <dd className="font-semibold text-navy-700">
               {formatEuros(resteAFacturer)}
             </dd>
           </div>
@@ -377,7 +413,7 @@ export default async function DevisDetail({
             <dt className="text-xs font-medium text-slate-500">
               Avancement facturé
             </dt>
-            <dd className="font-semibold text-marine-700">
+            <dd className="font-semibold text-navy-700">
               {avancementPrecedent} %
             </dd>
           </div>
@@ -396,7 +432,7 @@ export default async function DevisDetail({
                 <span>
                   <Link
                     href={`/factures/${s.factureId}`}
-                    className="font-medium text-marine-700 underline"
+                    className="font-medium text-navy-700 underline"
                   >
                     {s.facture.numero}
                   </Link>{" "}
@@ -417,31 +453,31 @@ export default async function DevisDetail({
       </section>
 
       {rentabilite && (
-        <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="font-semibold text-marine-700">
+        <section className="mt-6 card p-6">
+          <h2 className="font-semibold text-navy-700">
             Rentabilité prévue
           </h2>
           <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
             <div>
               <dt className="text-xs font-medium text-slate-500">Déboursé total</dt>
-              <dd className="font-semibold text-marine-700">
+              <dd className="font-semibold text-navy-700">
                 {formatEuros(rentabilite.debourseTotal)}
               </dd>
             </div>
             <div>
               <dt className="text-xs font-medium text-slate-500">Marge</dt>
-              <dd className="font-semibold text-marine-700">
+              <dd className="font-semibold text-navy-700">
                 {formatEuros(rentabilite.marge)}
               </dd>
             </div>
             <div>
               <dt className="text-xs font-medium text-slate-500">Marge nette</dt>
-              <dd className="font-semibold text-marine-700">
+              <dd className="font-semibold text-navy-700">
                 {formatEuros(rentabilite.margeNette)}
               </dd>
             </div>
           </dl>
-          <table className="mt-4 w-full text-left text-sm">
+          <table className="table mt-4">
             <thead>
               <tr className="border-b border-slate-200 text-xs text-slate-500">
                 <th className="py-2 pr-2 font-medium">Catégorie</th>
@@ -466,7 +502,7 @@ export default async function DevisDetail({
                   <td className="py-2 pr-2">
                     {formatEuros(rentabilite.parCategorie[cle].totalHt)}
                   </td>
-                  <td className="py-2 font-medium text-marine-700">
+                  <td className="py-2 font-medium text-navy-700">
                     {formatEuros(rentabilite.parCategorie[cle].marge)}
                   </td>
                 </tr>
@@ -477,14 +513,14 @@ export default async function DevisDetail({
       )}
 
       {devis.factures.length > 0 && (
-        <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="font-semibold text-marine-700">Factures liées</h2>
+        <section className="mt-6 card p-6">
+          <h2 className="font-semibold text-navy-700">Factures liées</h2>
           <ul className="mt-2 space-y-1 text-sm">
             {devis.factures.map((f) => (
               <li key={f.id}>
                 <Link
                   href={`/factures/${f.id}`}
-                  className="font-medium text-marine-700 underline"
+                  className="font-medium text-navy-700 underline"
                 >
                   {f.numero}
                 </Link>{" "}
@@ -495,8 +531,8 @@ export default async function DevisDetail({
         </section>
       )}
 
-      <section className="mt-6">
-        <h2 className="font-semibold text-marine-700">Statut</h2>
+      <section className="mt-6 print-hidden">
+        <h2 className="font-semibold text-navy-700">Statut</h2>
         <div className="mt-2 flex flex-wrap gap-2">
           {ACTIONS_STATUT.filter(
             (action) => action.statut !== devis.statut,
@@ -506,7 +542,7 @@ export default async function DevisDetail({
               <input type="hidden" name="statut" value={action.statut} />
               <button
                 type="submit"
-                className="rounded border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-marine-700 hover:border-soleil"
+                className="btn btn-secondary"
               >
                 {action.libelle}
               </button>
@@ -516,8 +552,8 @@ export default async function DevisDetail({
       </section>
 
       {peutFacturer && (
-        <section className="mt-6 rounded-lg border border-soleil-200 bg-soleil-50 p-4">
-          <h2 className="font-semibold text-marine-700">Facturer le devis</h2>
+        <section className="mt-6 card card-accent p-4 print-hidden">
+          <h2 className="font-semibold text-navy-700">Facturer le devis</h2>
           <p className="mt-1 text-sm text-slate-600">
             La facture reprend les lignes et les montants du devis et reçoit
             automatiquement sa référence de paiement structurée. Le devis

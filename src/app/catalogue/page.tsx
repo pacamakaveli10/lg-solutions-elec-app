@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatEuros } from "@/lib/format";
 import { basculerProduitActif } from "@/lib/actions";
+import { PageHeader } from "@/app/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -35,24 +36,21 @@ export default async function Catalogue({
 
   return (
     <div>
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-marine-700">
-          Catalogue ({produits.length})
-        </h1>
-        <Link
-          href="/catalogue/nouveau"
-          className="rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600"
-        >
-          + Nouveau produit
-        </Link>
-      </div>
+      <PageHeader
+        titre={`Catalogue (${produits.length})`}
+        actions={
+          <Link href="/catalogue/nouveau" className="btn btn-primary">
+            + Nouveau produit
+          </Link>
+        }
+      />
 
       <form
         method="get"
-        className="mt-4 flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm"
+        className="mt-4 flex flex-wrap items-end gap-3 card p-4"
       >
         <label className="block flex-1">
-          <span className="text-sm font-medium text-slate-700">
+          <span className="label">
             Recherche (nom ou référence)
           </span>
           <input
@@ -60,15 +58,15 @@ export default async function Catalogue({
             name="q"
             defaultValue={q}
             placeholder="Ex. disjoncteur, DISJ-16A…"
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           />
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-slate-700">État</span>
+          <span className="label">État</span>
           <select
             name="actif"
             defaultValue={filtreActif}
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:border-soleil focus:outline-none"
+            className="input"
           >
             <option value="actifs">Actifs</option>
             <option value="inactifs">Inactifs</option>
@@ -77,14 +75,14 @@ export default async function Catalogue({
         </label>
         <button
           type="submit"
-          className="rounded bg-marine-700 px-4 py-2 text-sm font-semibold text-white hover:bg-marine-600"
+          className="btn btn-primary"
         >
           Rechercher
         </button>
       </form>
 
       {produits.length === 0 ? (
-        <div className="mt-6 rounded-lg border border-slate-200 bg-white p-8 text-center shadow-sm">
+        <div className="mt-6 card p-8 text-center">
           <p className="font-medium text-slate-700">Aucun produit trouvé</p>
           <p className="mt-1 text-sm text-slate-500">
             Créez votre premier produit, ou modifiez la recherche.
@@ -95,13 +93,13 @@ export default async function Catalogue({
           {produits.map((p) => (
             <li
               key={p.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm"
+              className="flex flex-wrap items-center justify-between gap-3 card p-4"
             >
               <Link
                 href={`/catalogue/${p.id}/modifier`}
                 className="min-w-0 flex-1"
               >
-                <span className="font-semibold text-marine-700">
+                <span className="font-semibold text-navy-700">
                   {p.nom}
                   {p.reference ? ` — ${p.reference}` : ""}
                 </span>
@@ -113,11 +111,7 @@ export default async function Catalogue({
               </Link>
               <span className="flex items-center gap-2">
                 <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                    p.actif
-                      ? "bg-soleil-50 text-marine-700"
-                      : "bg-slate-100 text-slate-500"
-                  }`}
+                  className={`badge ${p.actif ? "badge-vert" : "badge-gris"}`}
                 >
                   {p.actif ? "Actif" : "Inactif"}
                 </span>
@@ -125,7 +119,7 @@ export default async function Catalogue({
                   <input type="hidden" name="id" value={p.id} />
                   <button
                     type="submit"
-                    className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-marine-700 hover:border-soleil"
+                    className="btn btn-secondary btn-sm"
                   >
                     {p.actif ? "Désactiver" : "Réactiver"}
                   </button>
